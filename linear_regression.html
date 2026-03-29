@@ -1,0 +1,2200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>선형 회귀 비교 학습</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; color: #1a202c; }
+
+  header {
+    background: linear-gradient(135deg, #2b4590 0%, #1a2f6b 100%);
+    color: white; padding: 20px 30px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  header h1 { font-size: 1.5rem; margin-bottom: 4px; }
+  header p { font-size: 0.85rem; opacity: 0.8; }
+
+  .tabs {
+    display: flex; background: #1a2f6b;
+    padding: 0 20px;
+  }
+  .tab-btn {
+    padding: 12px 24px; color: rgba(255,255,255,0.65);
+    border: none; background: none; cursor: pointer;
+    font-size: 0.9rem; font-weight: 600;
+    border-bottom: 3px solid transparent;
+    transition: all 0.2s;
+  }
+  .tab-btn:hover { color: white; }
+  .tab-btn.active { color: white; border-bottom-color: #63b3ed; }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Data Table */
+  .data-section {
+    background: white; border-radius: 10px; padding: 20px;
+    margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+  }
+  .data-section h2 { font-size: 1rem; color: #2b4590; margin-bottom: 12px; }
+
+  table { border-collapse: collapse; width: 100%; }
+  th { background: #2b4590; color: white; padding: 8px 12px; text-align: center; font-size: 0.85rem; }
+  td { padding: 7px 12px; text-align: center; font-size: 0.85rem; border-bottom: 1px solid #e2e8f0; }
+  tr:nth-child(even) td { background: #eef2f9; }
+
+  /* Method 1 */
+  .step-box {
+    background: white; border-radius: 10px; padding: 20px;
+    margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    border-left: 4px solid #2b4590;
+  }
+  .step-box h3 { color: #2b4590; font-size: 0.95rem; margin-bottom: 14px; }
+
+  .formula-block {
+    background: #eef2f9; border-radius: 8px; padding: 12px 16px;
+    font-family: 'Courier New', monospace; font-size: 0.88rem;
+    margin-bottom: 12px; line-height: 1.8;
+    color: #1a202c;
+  }
+  .formula-block .frac {
+    display: inline-block; text-align: center; vertical-align: middle;
+    margin: 0 4px;
+  }
+  .formula-block .frac .num { display: block; border-bottom: 1px solid; padding: 0 2px; }
+  .formula-block .frac .den { display: block; padding: 0 2px; }
+
+  .sum-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+  .sum-table th { background: #4a6fa5; color: white; padding: 7px; font-size: 0.82rem; }
+  .sum-table td { padding: 6px 10px; text-align: center; font-size: 0.82rem; border: 1px solid #cbd5e0; }
+  .sum-table tfoot td { background: #2b4590; color: white; font-weight: bold; }
+
+  input[type="number"] {
+    width: 100px; padding: 5px 8px; border: 2px solid #cbd5e0;
+    border-radius: 6px; font-size: 0.85rem; text-align: center;
+    transition: border-color 0.2s;
+  }
+  input[type="number"]:focus { outline: none; border-color: #2b4590; }
+  input[type="number"].correct { border-color: #38a169; background: #f0fff4; }
+  input[type="number"].wrong { border-color: #e53e3e; background: #fff5f5; }
+
+  .btn {
+    padding: 8px 18px; border: none; border-radius: 6px;
+    cursor: pointer; font-size: 0.85rem; font-weight: 600;
+    transition: all 0.2s;
+  }
+  .btn-primary { background: #2b4590; color: white; }
+  .btn-primary:hover { background: #1a2f6b; }
+  .btn-secondary { background: #e2e8f0; color: #2d3748; }
+  .btn-secondary:hover { background: #cbd5e0; }
+  .btn-success { background: #38a169; color: white; }
+  .btn-success:hover { background: #2f855a; }
+  .btn-warn { background: #dd6b20; color: white; }
+  .btn-warn:hover { background: #c05621; }
+
+  .check-hint { font-size: 0.8rem; margin-top: 6px; padding: 5px 10px; border-radius: 5px; }
+  .check-hint.ok { background: #f0fff4; color: #276749; }
+  .check-hint.err { background: #fff5f5; color: #c53030; }
+  .check-hint.info { background: #ebf8ff; color: #2c5282; }
+
+  .equation-system {
+    background: #1a202c; color: #e2e8f0; border-radius: 8px;
+    padding: 16px 20px; font-family: monospace; font-size: 0.9rem;
+    line-height: 2;
+  }
+  .eq-highlight { color: #63b3ed; font-weight: bold; }
+  .eq-result { color: #68d391; font-weight: bold; }
+
+  .answer-reveal {
+    background: linear-gradient(135deg, #2b4590, #1a2f6b);
+    color: white; border-radius: 10px; padding: 20px;
+    text-align: center; margin-top: 16px;
+  }
+  .answer-reveal h3 { font-size: 1rem; margin-bottom: 10px; opacity: 0.9; }
+  .answer-reveal .result-vals { font-size: 1.6rem; font-weight: bold; letter-spacing: 2px; }
+  .answer-reveal .result-line { margin-top: 8px; font-size: 0.9rem; opacity: 0.85; }
+
+  /* Method 2 */
+  .controls-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px; margin-bottom: 16px;
+  }
+  .control-item label { display: block; font-size: 0.78rem; font-weight: 600; color: #4a5568; margin-bottom: 4px; }
+  .control-item input { width: 100%; }
+
+  .gd-controls {
+    background: white; border-radius: 10px; padding: 20px;
+    margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+  }
+  .gd-controls h3 { color: #2b4590; font-size: 0.95rem; margin-bottom: 14px; }
+
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+  .charts-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 16px; margin-bottom: 16px;
+  }
+  @media (max-width: 700px) { .charts-grid { grid-template-columns: 1fr; } }
+
+  .chart-box {
+    background: white; border-radius: 10px; padding: 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+  }
+  .chart-box h4 { font-size: 0.85rem; color: #2b4590; margin-bottom: 10px; }
+  .chart-box canvas { max-height: 280px; }
+
+  .gd-status {
+    background: white; border-radius: 10px; padding: 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.1); margin-bottom: 16px;
+  }
+  .gd-status h4 { font-size: 0.85rem; color: #2b4590; margin-bottom: 10px; }
+
+  .status-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+  }
+  .status-card {
+    background: #eef2f9; border-radius: 8px; padding: 10px;
+    text-align: center;
+  }
+  .status-card .s-label { font-size: 0.72rem; color: #4a5568; margin-bottom: 4px; }
+  .status-card .s-val { font-size: 1.1rem; font-weight: bold; color: #2b4590; }
+
+  .log-box {
+    background: #1a202c; color: #a0aec0; border-radius: 8px;
+    padding: 12px; font-family: monospace; font-size: 0.78rem;
+    height: 120px; overflow-y: auto; line-height: 1.6;
+  }
+  .log-box .log-iter { color: #63b3ed; }
+  .log-box .log-converge { color: #68d391; font-weight: bold; }
+
+  .speed-control { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; }
+  .speed-control input[type="range"] { width: 100px; }
+
+  .compare-box {
+    background: white; border-radius: 10px; padding: 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+  }
+  .compare-box h3 { color: #2b4590; margin-bottom: 14px; font-size: 0.95rem; }
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 600px) { .compare-grid { grid-template-columns: 1fr; } }
+
+  .cmp-card {
+    border: 2px solid #e2e8f0; border-radius: 8px; padding: 14px;
+    text-align: center;
+  }
+  .cmp-card h4 { font-size: 0.82rem; color: #4a5568; margin-bottom: 8px; }
+  .cmp-card .cmp-val { font-size: 1rem; font-weight: bold; color: #2b4590; }
+  .cmp-card.highlight { border-color: #2b4590; background: #eef2f9; }
+
+  /* Collapsible derivation */
+  details { margin-bottom: 12px; }
+  summary {
+    cursor: pointer; padding: 8px 12px;
+    background: #eef2f9; border-radius: 6px;
+    font-size: 0.85rem; font-weight: 600; color: #2b4590;
+    user-select: none;
+  }
+  summary:hover { background: #dde6f5; }
+  .derivation-content {
+    padding: 14px; border: 1px solid #e2e8f0; border-top: none;
+    border-radius: 0 0 6px 6px; font-size: 0.83rem; line-height: 1.8;
+  }
+
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 20px;
+    font-size: 0.72rem; font-weight: 600; margin-left: 6px;
+  }
+  .badge-blue { background: #ebf8ff; color: #2c5282; }
+  .badge-green { background: #f0fff4; color: #276749; }
+
+  .progress-bar-wrap {
+    width: 100%; background: #e2e8f0; border-radius: 4px;
+    height: 6px; margin-top: 8px;
+  }
+  .progress-bar {
+    height: 6px; border-radius: 4px;
+    background: linear-gradient(90deg, #2b4590, #63b3ed);
+    transition: width 0.3s;
+  }
+
+  /* Manual Step Panel */
+  .manual-panel {
+    background: white; border-radius: 10px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.1); margin-bottom: 16px;
+    border: 2px solid #2b4590; overflow: hidden;
+  }
+  .manual-panel-header {
+    background: linear-gradient(135deg, #2b4590, #1a2f6b);
+    color: white; padding: 12px 20px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .manual-panel-header h4 { font-size: 0.92rem; }
+  .manual-panel-body { padding: 18px 20px; }
+
+  .ms-block {
+    border: 1px solid #e2e8f0; border-radius: 8px;
+    margin-bottom: 14px; overflow: hidden;
+  }
+  .ms-block-title {
+    background: #eef2f9; padding: 8px 14px;
+    font-size: 0.83rem; font-weight: 700; color: #2b4590;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .ms-block-body { padding: 12px 14px; }
+
+  .ms-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+  .ms-table th {
+    background: #4a6fa5; color: white;
+    padding: 6px 8px; text-align: center; font-size: 0.78rem;
+  }
+  .ms-table td { padding: 5px 8px; text-align: center; border: 1px solid #e2e8f0; }
+  .ms-table tr:nth-child(even) td { background: #f7fafc; }
+  .ms-table .ms-inp { width: 90px; }
+  .ms-table .ms-formula { color: #4a5568; font-size: 0.78rem; font-family: monospace; }
+
+  .ms-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .ms-label { font-size: 0.83rem; font-weight: 600; color: #2d3748; min-width: 160px; }
+  .ms-formula-display {
+    background: #eef2f9; border-radius: 6px; padding: 6px 12px;
+    font-family: monospace; font-size: 0.82rem; color: #2b4590; flex: 1;
+  }
+  .ms-inp-wide { width: 120px; }
+
+  .step-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: #2b4590; color: white; font-size: 0.75rem; font-weight: 700;
+    flex-shrink: 0;
+  }
+  .manual-toggle-btn {
+    padding: 7px 14px; border: 2px solid #2b4590;
+    border-radius: 6px; cursor: pointer; font-size: 0.82rem; font-weight: 600;
+    background: white; color: #2b4590; transition: all 0.2s;
+  }
+  .manual-toggle-btn.active { background: #2b4590; color: white; }
+
+  .check-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ms-ok  { color: #38a169; font-size: 0.82rem; font-weight: 600; }
+  .ms-err { color: #e53e3e; font-size: 0.82rem; font-weight: 600; }
+
+  .apply-btn-row { display: flex; gap: 10px; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0; flex-wrap: wrap; }
+  .iter-badge {
+    background: #2b4590; color: white; border-radius: 20px;
+    padding: 2px 12px; font-size: 0.8rem; font-weight: 600;
+  }
+
+  /* Update step visualization */
+  .gd-update-formula {
+    background: #1a202c; color: #e2e8f0; border-radius: 8px;
+    padding: 14px 18px; font-family: 'Courier New', monospace;
+    font-size: 0.85rem; line-height: 2.2; margin-bottom: 14px;
+  }
+  .gd-update-formula .uf-param { color: #63b3ed; font-weight: bold; }
+  .gd-update-formula .uf-alpha { color: #fbd38d; }
+  .gd-update-formula .uf-grad  { color: #fc8181; }
+  .gd-update-formula .uf-delta { color: #f6ad55; font-weight: bold; }
+  .gd-update-formula .uf-result{ color: #68d391; font-weight: bold; }
+
+  .lr-eq-row {
+    display: grid;
+    grid-template-columns: 130px 1fr 20px 130px 20px 140px;
+    align-items: center; gap: 8px; margin-bottom: 10px;
+  }
+  .upd-eq-row {
+    display: grid;
+    grid-template-columns: 130px 110px 12px 110px 20px 140px;
+    align-items: center; gap: 8px; margin-bottom: 10px;
+  }
+  .eq-cell-label { font-size: 0.83rem; font-weight: 700; color: #2d3748; }
+  .eq-cell-val {
+    background: #eef2f9; border-radius: 5px; padding: 5px 9px;
+    font-family: monospace; font-size: 0.82rem; text-align: center;
+    color: #2b4590; font-weight: 600;
+  }
+  .eq-cell-op { text-align: center; font-weight: 700; color: #4a5568; font-size: 1rem; }
+  .step-divider {
+    font-size: 0.8rem; font-weight: 700; color: #2b4590;
+    padding: 6px 0 8px; border-top: 1px solid #e2e8f0; margin-top: 6px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>선형 회귀 비교 학습 — 최소제곱법 vs 경사하강법</h1>
+  <p>비용함수 J(p, q) = ½ Σ(px<sub>i</sub> + q − y<sub>i</sub>)²  |  데이터: 키(x) → 몸무게(y) 7개 샘플</p>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('data')">데이터</button>
+  <button class="tab-btn" onclick="switchTab('method1')">① 정규방정식 (해석해)</button>
+  <button class="tab-btn" onclick="switchTab('method2')">② 경사하강법 (GD)</button>
+  <button class="tab-btn" onclick="switchTab('method3')">③ 상관계수 &amp; 표준편차</button>
+</div>
+
+<!-- ===================== DATA TAB ===================== -->
+<div id="tab-data" class="tab-panel active">
+  <div class="container">
+    <div class="data-section">
+      <h2>원본 데이터</h2>
+      <table>
+        <thead><tr><th>No.</th><th>x (키 cm)</th><th>y (몸무게 kg)</th><th>예측값 (px + q)</th></tr></thead>
+        <tbody id="data-table-body"></tbody>
+      </table>
+    </div>
+    <div class="data-section">
+      <h2>산점도</h2>
+      <canvas id="scatter-chart" height="300"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== METHOD 1 TAB ===================== -->
+<div id="tab-method1" class="tab-panel">
+  <div class="container">
+
+    <!-- Derivation -->
+    <div class="step-box">
+      <h3>Step 0. 비용함수와 편미분 유도</h3>
+      <details>
+        <summary>편미분을 통한 정규방정식 유도 보기 (클릭)</summary>
+        <div class="derivation-content">
+          <p><strong>비용함수:</strong></p>
+          <div class="formula-block">
+            J(p, q) = ½ · Σᵢ (p·xᵢ + q − yᵢ)²
+          </div>
+          <p><strong>∂J/∂p = 0:</strong></p>
+          <div class="formula-block">
+            Σᵢ (p·xᵢ + q − yᵢ)·xᵢ = 0<br>
+            p·Σxᵢ² + q·Σxᵢ − Σxᵢyᵢ = 0<br>
+            ∴ <strong>p·Σx² + q·Σx = Σxy</strong>  &nbsp;···(1)
+          </div>
+          <p><strong>∂J/∂q = 0:</strong></p>
+          <div class="formula-block">
+            Σᵢ (p·xᵢ + q − yᵢ) = 0<br>
+            p·Σxᵢ + n·q − Σyᵢ = 0<br>
+            ∴ <strong>p·Σx + n·q = Σy</strong>  &nbsp;···(2)
+          </div>
+          <p>연립방정식 (1), (2)를 행렬식으로 표현하면:</p>
+          <div class="formula-block">
+            [ Σx²  Σx ] [p]   [Σxy]<br>
+            [ Σx   n  ] [q] = [Σy ]
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <!-- Step 1: Compute Sums -->
+    <div class="step-box">
+      <h3>Step 1. 합계 계산 <span class="badge badge-blue">직접 채워보기</span></h3>
+      <p style="font-size:0.83rem;color:#4a5568;margin-bottom:12px;">
+        각 행의 x², xy 값을 계산하고 합계를 입력하세요. 맞으면 ✓ 표시가 나타납니다.
+      </p>
+      <table class="sum-table">
+        <thead>
+          <tr>
+            <th>No.</th><th>x</th><th>y</th>
+            <th>x² <span style="font-weight:400;">(입력)</span></th>
+            <th>xy <span style="font-weight:400;">(입력)</span></th>
+          </tr>
+        </thead>
+        <tbody id="sum-table-body"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="2">합계 Σ</td>
+            <td id="sum-y-display">—</td>
+            <td><input type="number" id="input-sum-x2" step="0.01" placeholder="Σx²" oninput="checkSums()"></td>
+            <td><input type="number" id="input-sum-xy" step="0.01" placeholder="Σxy" oninput="checkSums()"></td>
+          </tr>
+        </tfoot>
+      </table>
+      <div id="sum-check-hint" class="check-hint info" style="margin-top:8px;">
+        값을 채운 후 자동으로 확인됩니다.
+      </div>
+      <div style="margin-top:10px;">
+        <button class="btn btn-secondary" onclick="revealSums()">정답 보기</button>
+        <button class="btn btn-secondary" style="margin-left:6px;" onclick="clearSums()">지우기</button>
+      </div>
+    </div>
+
+    <!-- Step 2: Setup Equations -->
+    <div class="step-box" id="step2-box" style="opacity:0.4;">
+      <h3>Step 2. 연립방정식 구성</h3>
+      <p style="font-size:0.83rem;color:#4a5568;margin-bottom:12px;">
+        Step 1의 합계값을 이용해 연립방정식을 완성하세요.
+      </p>
+      <div class="equation-system" id="eq-display">
+        합계를 먼저 계산하세요.
+      </div>
+      <div id="eq-hint" class="check-hint info" style="margin-top:8px;display:none;"></div>
+    </div>
+
+    <!-- Step 3: Solve -->
+    <div class="step-box" id="step3-box" style="opacity:0.4;">
+      <h3>Step 3. 연립방정식 풀기 <span class="badge badge-blue">직접 풀어보기</span></h3>
+      <p style="font-size:0.83rem;color:#4a5568;margin-bottom:12px;">
+        Cramer's Rule 또는 소거법으로 p, q를 구하세요.
+      </p>
+      <div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:12px;">
+        <div>
+          <label style="font-size:0.82rem;font-weight:600;">기울기 p =</label>
+          <input type="number" id="input-p" step="0.0001" placeholder="p 값" oninput="checkAnswer()">
+        </div>
+        <div>
+          <label style="font-size:0.82rem;font-weight:600;">y절편 q =</label>
+          <input type="number" id="input-q" step="0.0001" placeholder="q 값" oninput="checkAnswer()">
+        </div>
+      </div>
+      <div id="answer-hint" class="check-hint info">p와 q를 입력하세요.</div>
+      <div style="margin-top:10px;">
+        <button class="btn btn-secondary" onclick="revealAnswer()">정답 보기</button>
+        <button class="btn btn-warn" onclick="showCramer()" style="margin-left:6px;">크래머 공식으로 풀기</button>
+      </div>
+      <div id="cramer-detail" style="display:none; margin-top:14px;">
+        <div class="formula-block" id="cramer-content"></div>
+      </div>
+    </div>
+
+    <!-- Result -->
+    <div id="method1-result" class="answer-reveal" style="display:none;">
+      <h3>최종 결과</h3>
+      <div class="result-vals" id="m1-result-vals"></div>
+      <div class="result-line" id="m1-result-line"></div>
+      <div style="margin-top:12px;">
+        <canvas id="m1-result-chart" height="200" style="background:rgba(255,255,255,0.05);border-radius:8px;"></canvas>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===================== METHOD 3 TAB ===================== -->
+<div id="tab-method3" class="tab-panel">
+  <div class="container">
+
+    <!-- Intro -->
+    <div class="step-box">
+      <h3>Step 0. 공식 소개</h3>
+      <details open>
+        <summary>상관계수와 표준편차를 이용한 기울기/y절편 공식</summary>
+        <div class="derivation-content">
+          <p><strong>기울기 p:</strong></p>
+          <div class="formula-block">
+            p = r<sub>xy</sub> · σ<sub>y</sub> / σ<sub>x</sub>
+          </div>
+          <p><strong>y절편 q</strong> — 회귀선은 반드시 (x̄, ȳ)를 지나므로:</p>
+          <div class="formula-block">
+            ȳ = p · x̄ + q  →  q = ȳ − p · x̄
+          </div>
+          <p><strong>여기서:</strong></p>
+          <div class="formula-block">
+            x̄ = Σx/n,  ȳ = Σy/n<br>
+            σ<sub>x</sub> = √[ Σ(xᵢ−x̄)²/n ],  σ<sub>y</sub> = √[ Σ(yᵢ−ȳ)²/n ]<br>
+            r<sub>xy</sub> = Σ(xᵢ−x̄)(yᵢ−ȳ) / (n · σ<sub>x</sub> · σ<sub>y</sub>)
+          </div>
+          <p style="color:#2b4590;font-size:0.83rem;">
+            ※ 이 방법은 정규방정식과 수학적으로 동일한 결과를 줍니다. (모집단 표준편차 기준, 즉 n으로 나눔)
+          </p>
+        </div>
+      </details>
+    </div>
+
+    <!-- Step 1: Means -->
+    <div class="step-box">
+      <h3>Step 1. 평균 계산 <span class="badge badge-blue">직접 채워보기</span></h3>
+      <div style="display:flex;gap:30px;flex-wrap:wrap;margin-bottom:12px;">
+        <div>
+          <label style="font-size:0.83rem;font-weight:600;">x̄ (x 평균) = </label>
+          <input type="number" id="m3-xbar" step="0.001" placeholder="x̄" oninput="m3CheckMeans()">
+          <span id="m3-xbar-check" style="margin-left:6px;"></span>
+        </div>
+        <div>
+          <label style="font-size:0.83rem;font-weight:600;">ȳ (y 평균) = </label>
+          <input type="number" id="m3-ybar" step="0.001" placeholder="ȳ" oninput="m3CheckMeans()">
+          <span id="m3-ybar-check" style="margin-left:6px;"></span>
+        </div>
+      </div>
+      <div id="m3-mean-hint" class="check-hint info">x̄와 ȳ를 계산해서 입력하세요.</div>
+      <button class="btn btn-secondary" style="margin-top:8px;" onclick="m3RevealMeans()">정답 보기</button>
+    </div>
+
+    <!-- Step 2: Deviations Table -->
+    <div class="step-box" id="m3-step2-box" style="opacity:0.4;">
+      <h3>Step 2. 편차 계산표 <span class="badge badge-blue">직접 채워보기</span></h3>
+      <p style="font-size:0.83rem;color:#4a5568;margin-bottom:10px;">
+        각 행의 (xᵢ−x̄)², (yᵢ−ȳ)², (xᵢ−x̄)(yᵢ−ȳ) 를 계산하여 합계를 입력하세요.
+      </p>
+      <div style="overflow-x:auto;">
+        <table class="sum-table" style="min-width:700px;">
+          <thead>
+            <tr>
+              <th>No.</th><th>xᵢ−x̄</th><th>yᵢ−ȳ</th>
+              <th>(xᵢ−x̄)²</th><th>(yᵢ−ȳ)²</th><th>(xᵢ−x̄)(yᵢ−ȳ)</th>
+            </tr>
+          </thead>
+          <tbody id="m3-dev-table"></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="3">합계 Σ</td>
+              <td><input type="number" id="m3-sum-dx2" step="0.01" placeholder="Σ(x−x̄)²" oninput="m3CheckDevSums()"></td>
+              <td><input type="number" id="m3-sum-dy2" step="0.01" placeholder="Σ(y−ȳ)²" oninput="m3CheckDevSums()"></td>
+              <td><input type="number" id="m3-sum-dxdy" step="0.01" placeholder="Σ(x−x̄)(y−ȳ)" oninput="m3CheckDevSums()"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div id="m3-dev-hint" class="check-hint info" style="margin-top:8px;">합계를 입력하세요.</div>
+      <div style="margin-top:8px;">
+        <button class="btn btn-secondary" onclick="m3RevealDevs()">정답 보기</button>
+        <button class="btn btn-secondary" style="margin-left:6px;" onclick="m3ClearDevs()">지우기</button>
+      </div>
+    </div>
+
+    <!-- Step 3: σ and r -->
+    <div class="step-box" id="m3-step3-box" style="opacity:0.4;">
+      <h3>Step 3. 표준편차 σ 와 상관계수 r<sub>xy</sub> 계산</h3>
+      <div class="equation-system" id="m3-sigma-display" style="font-size:0.85rem;line-height:2.2;">
+        Step 2를 완료하면 자동으로 계산됩니다.
+      </div>
+    </div>
+
+    <!-- Step 4: p and q -->
+    <div class="step-box" id="m3-step4-box" style="opacity:0.4;">
+      <h3>Step 4. 기울기 p, y절편 q 계산 <span class="badge badge-blue">직접 채워보기</span></h3>
+      <div class="formula-block" id="m3-pq-formula">
+        Step 3 완료 후 공식이 표시됩니다.
+      </div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:12px;">
+        <div>
+          <label style="font-size:0.82rem;font-weight:600;">기울기 p = r<sub>xy</sub>·σ<sub>y</sub>/σ<sub>x</sub> = </label>
+          <input type="number" id="m3-input-p" step="0.0001" placeholder="p" oninput="m3CheckPQ()">
+        </div>
+        <div>
+          <label style="font-size:0.82rem;font-weight:600;">y절편 q = ȳ − p·x̄ = </label>
+          <input type="number" id="m3-input-q" step="0.0001" placeholder="q" oninput="m3CheckPQ()">
+        </div>
+      </div>
+      <div id="m3-pq-hint" class="check-hint info">p와 q를 입력하세요.</div>
+      <button class="btn btn-secondary" style="margin-top:8px;" onclick="m3RevealPQ()">정답 보기</button>
+    </div>
+
+    <!-- Result -->
+    <div id="m3-result" class="answer-reveal" style="display:none;">
+      <h3>최종 결과</h3>
+      <div class="result-vals" id="m3-result-vals"></div>
+      <div class="result-line" id="m3-result-line"></div>
+      <div style="margin-top:14px;background:rgba(255,255,255,0.08);border-radius:8px;padding:12px;">
+        <div style="font-size:0.85rem;font-weight:600;margin-bottom:8px;">세 방법 비교 요약</div>
+        <table style="width:100%;border-collapse:collapse;font-size:0.82rem;color:white;">
+          <thead>
+            <tr>
+              <th style="padding:6px;border-bottom:1px solid rgba(255,255,255,0.3);text-align:left;">방법</th>
+              <th style="padding:6px;border-bottom:1px solid rgba(255,255,255,0.3);">p (기울기)</th>
+              <th style="padding:6px;border-bottom:1px solid rgba(255,255,255,0.3);">q (y절편)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td style="padding:6px;">① 정규방정식</td>
+              <td style="padding:6px;text-align:center;" id="cmp-m1-p">—</td>
+              <td style="padding:6px;text-align:center;" id="cmp-m1-q">—</td></tr>
+            <tr><td style="padding:6px;">② 경사하강법</td>
+              <td style="padding:6px;text-align:center;" id="cmp-m2-p">—</td>
+              <td style="padding:6px;text-align:center;" id="cmp-m2-q">—</td></tr>
+            <tr style="background:rgba(255,255,255,0.1);">
+              <td style="padding:6px;">③ 상관계수법</td>
+              <td style="padding:6px;text-align:center;" id="cmp-m3-p">—</td>
+              <td style="padding:6px;text-align:center;" id="cmp-m3-q">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <canvas id="m3-result-chart" height="200" style="margin-top:12px;background:rgba(255,255,255,0.05);border-radius:8px;"></canvas>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===================== METHOD 2 TAB ===================== -->
+<div id="tab-method2" class="tab-panel">
+  <div class="container">
+
+    <div class="gd-controls">
+      <h3>경사하강법 파라미터 설정</h3>
+      <div class="controls-grid">
+        <div class="control-item">
+          <label>학습률 (α)</label>
+          <input type="number" id="gd-lr" value="0.00001" step="0.000001" min="0.000001" max="0.1">
+        </div>
+        <div class="control-item">
+          <label>초기 기울기 p₀</label>
+          <input type="number" id="gd-p0" value="0" step="0.01">
+        </div>
+        <div class="control-item">
+          <label>초기 y절편 q₀</label>
+          <input type="number" id="gd-q0" value="0" step="0.1">
+        </div>
+        <div class="control-item">
+          <label>최대 반복 횟수</label>
+          <input type="number" id="gd-maxiter" value="5000" step="100" min="100" max="100000">
+        </div>
+        <div class="control-item">
+          <label>수렴 판정 ε</label>
+          <input type="number" id="gd-eps" value="0.000001" step="0.000001" min="0">
+        </div>
+        <div class="control-item">
+          <label>로그 출력 간격</label>
+          <input type="number" id="gd-logstep" value="100" step="10" min="1">
+        </div>
+      </div>
+      <!-- 버튼 행 1: 계산 제어 -->
+      <div class="btn-row" style="flex-wrap:wrap;">
+        <button class="btn btn-primary" id="start-btn" onclick="startGD()"
+          title="파라미터를 적용하고 초기 상태(iter=0)로 세팅합니다. 계산은 하지 않습니다.">
+          ▶ 시작
+        </button>
+        <button class="btn btn-success" onclick="handleStep()" id="step-btn" disabled
+          title="한 번 반복 계산합니다. 수동 모드면 단계별 패널이 열립니다.">
+          ➜ 한 스텝
+        </button>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <input type="number" id="gd-nsteps" value="100" min="1" step="10"
+            style="width:72px;padding:6px 7px;border:2px solid #cbd5e0;border-radius:6px;font-size:0.82rem;text-align:center;"
+            title="한 번에 실행할 스텝 수">
+          <button class="btn btn-success" id="nstep-btn" onclick="runNSteps()" disabled
+            title="입력한 N만큼 자동으로 계산합니다.">
+            N스텝 실행
+          </button>
+        </div>
+        <button class="btn btn-warn" id="runall-btn" onclick="runAll()" disabled
+          title="수렴하거나 최대 반복에 도달할 때까지 전체 계산합니다.">
+          ⏩ 전체 실행
+        </button>
+        <button class="btn btn-secondary" onclick="resetGD()" title="모든 상태와 히스토리를 초기화합니다.">
+          ↺ 리셋
+        </button>
+        <button class="manual-toggle-btn" id="manual-toggle" onclick="toggleManualMode()"
+          title="한 스텝 클릭 시 단계별 수동 입력 패널을 엽니다">
+          ✏ 수동 모드
+        </button>
+      </div>
+      <!-- 버튼 행 2: 재생 제어 -->
+      <div class="btn-row" style="margin-top:8px;flex-wrap:wrap;">
+        <button class="btn" id="anim-btn" onclick="replayAnimation()" disabled
+          style="background:#553c9a;color:white;"
+          title="계산된 히스토리를 처음부터 애니메이션으로 재생합니다. 새 계산 없음.">
+          ⏵ 히스토리 재생
+        </button>
+        <div class="speed-control">
+          <label style="font-size:0.78rem;">재생 속도:</label>
+          <input type="range" id="anim-speed" min="1" max="10" value="5">
+          <span id="speed-label">5</span>
+        </div>
+        <span id="anim-status" style="font-size:0.78rem;color:#553c9a;font-weight:600;"></span>
+      </div>
+      <!-- 버튼 설명 -->
+      <div style="margin-top:8px;padding:7px 12px;background:#f7fafc;border-radius:6px;
+                  font-size:0.75rem;color:#718096;line-height:1.8;border:1px solid #e2e8f0;">
+        <b style="color:#2b4590;">시작</b>: 파라미터 적용 &amp; 초기화 (계산 없음) &nbsp;|&nbsp;
+        <b style="color:#2b4590;">한 스텝 / N스텝 / 전체 실행</b>: 계산 수행 후 히스토리 저장 &nbsp;|&nbsp;
+        <b style="color:#553c9a;">히스토리 재생</b>: 저장된 경로를 애니메이션으로 재생 (새 계산 없음)
+      </div>
+      <div class="progress-bar-wrap" id="progress-wrap" style="display:none;margin-top:8px;">
+        <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+      </div>
+    </div>
+
+    <!-- Status Cards -->
+    <div class="gd-status">
+      <h4>현재 상태</h4>
+      <div class="status-grid">
+        <div class="status-card">
+          <div class="s-label">반복 횟수</div>
+          <div class="s-val" id="s-iter">0</div>
+        </div>
+        <div class="status-card">
+          <div class="s-label">현재 p (기울기)</div>
+          <div class="s-val" id="s-p">—</div>
+        </div>
+        <div class="status-card">
+          <div class="s-label">현재 q (y절편)</div>
+          <div class="s-val" id="s-q">—</div>
+        </div>
+        <div class="status-card">
+          <div class="s-label">비용함수 J(p,q)</div>
+          <div class="s-val" id="s-cost">—</div>
+        </div>
+        <div class="status-card">
+          <div class="s-label">∂J/∂p</div>
+          <div class="s-val" id="s-gp">—</div>
+        </div>
+        <div class="status-card">
+          <div class="s-label">∂J/∂q</div>
+          <div class="s-val" id="s-gq">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Manual Step Panel -->
+    <div class="manual-panel" id="manual-panel" style="display:none;">
+      <div class="manual-panel-header">
+        <h4>스텝별 상세 계산 &nbsp;<span class="badge badge-blue" id="ms-iter-badge">iter ?</span></h4>
+        <span style="font-size:0.78rem;opacity:0.8;">A → B → C → D 순서로 직접 계산하세요</span>
+      </div>
+      <div class="manual-panel-body">
+
+        <!-- 현재 상태 + 업데이트 공식 -->
+        <div class="gd-update-formula">
+          <div style="margin-bottom:6px;font-size:0.75rem;color:#a0aec0;">■ 현재 상태</div>
+          <span class="uf-param">p</span> = <span id="ms-p-cur" class="uf-result"></span> &nbsp;|&nbsp;
+          <span class="uf-param">q</span> = <span id="ms-q-cur" class="uf-result"></span> &nbsp;|&nbsp;
+          <span class="uf-alpha">α</span> = <span id="ms-lr-cur" class="uf-alpha"></span> &nbsp;|&nbsp;
+          J = <span id="ms-j-cur" style="color:#fc8181;"></span>
+          <div style="margin-top:10px;margin-bottom:4px;font-size:0.75rem;color:#a0aec0;">■ 업데이트 규칙</div>
+          <span class="uf-param">p</span>_new = <span class="uf-param">p</span>_old &minus; <span class="uf-alpha">α</span> &times; <span class="uf-grad">∂J/∂p</span> &nbsp;=&nbsp; <span class="uf-param">p</span>_old &minus; <span class="uf-delta">Δp</span><br>
+          <span class="uf-param">q</span>_new = <span class="uf-param">q</span>_old &minus; <span class="uf-alpha">α</span> &times; <span class="uf-grad">∂J/∂q</span> &nbsp;=&nbsp; <span class="uf-param">q</span>_old &minus; <span class="uf-delta">Δq</span>
+        </div>
+
+        <!-- A: 잔차 -->
+        <div class="ms-block">
+          <div class="ms-block-title">
+            <span class="step-num">A</span>
+            잔차 계산 &nbsp; eᵢ = p·xᵢ + q − yᵢ &nbsp;
+            <span style="font-weight:400;font-size:0.78rem;">(그래디언트를 구하기 위해 필요)</span>
+          </div>
+          <div class="ms-block-body">
+            <div style="overflow-x:auto;">
+              <table class="ms-table">
+                <thead>
+                  <tr>
+                    <th>i</th><th>xᵢ</th><th>yᵢ</th>
+                    <th>p·xᵢ + q (자동)</th>
+                    <th>eᵢ = 예측 − 실제 (입력)</th>
+                    <th>eᵢ · xᵢ (입력)</th>
+                  </tr>
+                </thead>
+                <tbody id="ms-resid-tbody"></tbody>
+                <tfoot>
+                  <tr style="background:#2b4590;color:white;font-weight:700;">
+                    <td colspan="4" style="text-align:right;padding:6px 10px;">합계 Σ →</td>
+                    <td><input type="number" class="ms-inp" id="ms-sum-e" step="0.001" placeholder="Σeᵢ" oninput="msCheckGrad()" style="background:rgba(255,255,255,0.9);"></td>
+                    <td><input type="number" class="ms-inp" id="ms-sum-ex" step="0.001" placeholder="Σeᵢxᵢ" oninput="msCheckGrad()" style="background:rgba(255,255,255,0.9);"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button class="btn btn-secondary" style="font-size:0.78rem;padding:5px 12px;" onclick="msRevealResiduals()">잔차 정답 보기</button>
+              <button class="btn btn-secondary" style="font-size:0.78rem;padding:5px 12px;" onclick="msClearResiduals()">지우기</button>
+              <span id="ms-resid-hint" class="check-hint info" style="flex:1;min-width:180px;padding:4px 10px;">eᵢ와 eᵢ·xᵢ를 계산하고 아래 합계도 입력하세요.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- B: 그래디언트 -->
+        <div class="ms-block">
+          <div class="ms-block-title">
+            <span class="step-num">B</span>
+            <span class="uf-grad" style="color:#c53030;">그래디언트 벡터</span> 계산
+            &nbsp;<span style="font-weight:400;font-size:0.78rem;">— A의 합계값을 그대로 사용</span>
+          </div>
+          <div class="ms-block-body">
+            <div class="ms-row" style="margin-bottom:10px;">
+              <div class="ms-label" style="font-family:monospace;">∂J/∂p = Σ eᵢ·xᵢ =</div>
+              <input type="number" class="ms-inp-wide" id="ms-gp-inp" step="0.001" placeholder="∂J/∂p 입력" oninput="msCheckGrad()">
+              <span id="ms-gp-check" style="margin-left:6px;font-size:1rem;"></span>
+            </div>
+            <div class="ms-row">
+              <div class="ms-label" style="font-family:monospace;">∂J/∂q = Σ eᵢ &nbsp;&nbsp;&nbsp;&nbsp; =</div>
+              <input type="number" class="ms-inp-wide" id="ms-gq-inp" step="0.001" placeholder="∂J/∂q 입력" oninput="msCheckGrad()">
+              <span id="ms-gq-check" style="margin-left:6px;font-size:1rem;"></span>
+            </div>
+            <div style="margin-top:8px;display:flex;gap:8px;align-items:center;">
+              <button class="btn btn-secondary" style="font-size:0.78rem;padding:5px 12px;" onclick="msRevealGrad()">그래디언트 정답 보기</button>
+              <span id="ms-grad-hint" class="check-hint info" style="flex:1;padding:4px 10px;">A의 Σeᵢxᵢ → ∂J/∂p, &nbsp;Σeᵢ → ∂J/∂q 에 입력하세요.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- C: 이동량 (α × 그래디언트) -->
+        <div class="ms-block" id="ms-block-C" style="opacity:0.4;">
+          <div class="ms-block-title">
+            <span class="step-num">C</span>
+            <span style="color:#dd6b20;">이동량</span> 계산 &nbsp;
+            <span style="font-family:monospace;font-weight:400;font-size:0.82rem;">Δp = α × ∂J/∂p, &nbsp; Δq = α × ∂J/∂q</span>
+          </div>
+          <div class="ms-block-body">
+            <div class="step-divider">① p의 이동량 Δp</div>
+            <div class="lr-eq-row">
+              <div class="eq-cell-label">Δp = α × ∂J/∂p</div>
+              <div class="eq-cell-val"><span class="uf-alpha" id="ms-alpha-show-p">α</span> × <span class="uf-grad" id="ms-gp-show">∂J/∂p</span></div>
+              <div class="eq-cell-op">=</div>
+              <input type="number" class="ms-inp-wide" id="ms-dp-inp" step="0.0000001" placeholder="Δp 계산값" oninput="msCheckLR()" disabled>
+              <span id="ms-dp-check" style="font-size:1rem;"></span>
+            </div>
+            <div class="step-divider" style="margin-top:10px;">② q의 이동량 Δq</div>
+            <div class="lr-eq-row">
+              <div class="eq-cell-label">Δq = α × ∂J/∂q</div>
+              <div class="eq-cell-val"><span class="uf-alpha" id="ms-alpha-show-q">α</span> × <span class="uf-grad" id="ms-gq-show">∂J/∂q</span></div>
+              <div class="eq-cell-op">=</div>
+              <input type="number" class="ms-inp-wide" id="ms-dq-inp" step="0.0000001" placeholder="Δq 계산값" oninput="msCheckLR()" disabled>
+              <span id="ms-dq-check" style="font-size:1rem;"></span>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:8px;align-items:center;">
+              <button class="btn btn-secondary" style="font-size:0.78rem;padding:5px 12px;" id="ms-reveal-lr-btn" onclick="msRevealLR()" disabled>이동량 정답 보기</button>
+              <span id="ms-lr-hint" class="check-hint info" style="flex:1;padding:4px 10px;">B에서 그래디언트를 확인한 후 입력하세요.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- D: 파라미터 업데이트 -->
+        <div class="ms-block" id="ms-block-D" style="opacity:0.4;">
+          <div class="ms-block-title">
+            <span class="step-num">D</span>
+            <span style="color:#2f855a;">파라미터 업데이트</span> &nbsp;
+            <span style="font-family:monospace;font-weight:400;font-size:0.82rem;">θ_new = θ_old − Δθ</span>
+          </div>
+          <div class="ms-block-body">
+            <div class="step-divider">① p 업데이트</div>
+            <div class="upd-eq-row">
+              <div class="eq-cell-label">p_new = p_old − Δp</div>
+              <div class="eq-cell-val uf-param" id="ms-p-old-show">p_old</div>
+              <div class="eq-cell-op">−</div>
+              <div class="eq-cell-val uf-delta" id="ms-dp-show">Δp</div>
+              <div class="eq-cell-op">=</div>
+              <div style="display:flex;align-items:center;gap:5px;">
+                <input type="number" class="ms-inp-wide" id="ms-pnew-inp" step="0.0000001" placeholder="새 p" oninput="msCheckUpdate()" disabled>
+                <span id="ms-pnew-check" style="font-size:1rem;"></span>
+              </div>
+            </div>
+            <div class="step-divider" style="margin-top:10px;">② q 업데이트</div>
+            <div class="upd-eq-row">
+              <div class="eq-cell-label">q_new = q_old − Δq</div>
+              <div class="eq-cell-val uf-param" id="ms-q-old-show">q_old</div>
+              <div class="eq-cell-op">−</div>
+              <div class="eq-cell-val uf-delta" id="ms-dq-show">Δq</div>
+              <div class="eq-cell-op">=</div>
+              <div style="display:flex;align-items:center;gap:5px;">
+                <input type="number" class="ms-inp-wide" id="ms-qnew-inp" step="0.0000001" placeholder="새 q" oninput="msCheckUpdate()" disabled>
+                <span id="ms-qnew-check" style="font-size:1rem;"></span>
+              </div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:8px;align-items:center;">
+              <button class="btn btn-secondary" style="font-size:0.78rem;padding:5px 12px;" id="ms-reveal-upd-btn" onclick="msRevealUpdate()" disabled>새 파라미터 정답 보기</button>
+              <span id="ms-update-hint" class="check-hint info" style="flex:1;padding:4px 10px;">C에서 이동량을 확인한 후 입력하세요.</span>
+            </div>
+            <div class="apply-btn-row">
+              <button class="btn btn-primary" id="ms-apply-btn" onclick="applyManualStep()" disabled>
+                ✓ 이 값으로 스텝 적용
+              </button>
+              <button class="btn btn-secondary" onclick="msSkipToNext()">자동 계산 후 다음 스텝</button>
+              <span id="ms-apply-hint" style="font-size:0.8rem;color:#38a169;font-weight:600;"></span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="chart-box">
+        <h4>회귀선 수렴 과정</h4>
+        <canvas id="gd-scatter-chart"></canvas>
+      </div>
+      <div class="chart-box">
+        <h4>비용함수 J 감소 과정</h4>
+        <canvas id="gd-cost-chart"></canvas>
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div class="gd-status">
+      <h4>반복 로그</h4>
+      <div class="log-box" id="gd-log"></div>
+    </div>
+
+    <!-- Compare -->
+    <div class="compare-box">
+      <h3>해석해와 비교</h3>
+      <div class="compare-grid">
+        <div class="cmp-card highlight">
+          <h4>정규방정식 (해석해)</h4>
+          <div class="cmp-val" id="cmp-analytic">—</div>
+        </div>
+        <div class="cmp-card">
+          <h4>경사하강법 (최종)</h4>
+          <div class="cmp-val" id="cmp-gd">—</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATA
+// ============================================================
+const DATA = [
+  {x: 153.3, y: 45.5},
+  {x: 164.9, y: 56.0},
+  {x: 168.1, y: 55.0},
+  {x: 151.5, y: 52.8},
+  {x: 157.8, y: 55.6},
+  {x: 156.7, y: 50.8},
+  {x: 161.1, y: 56.4},
+];
+const n = DATA.length;
+
+// Pre-compute sums
+const sumX  = DATA.reduce((s, d) => s + d.x, 0);
+const sumY  = DATA.reduce((s, d) => s + d.y, 0);
+const sumX2 = DATA.reduce((s, d) => s + d.x * d.x, 0);
+const sumXY = DATA.reduce((s, d) => s + d.x * d.y, 0);
+
+// Analytic solution via Cramer's rule
+// [Σx²  Σx][p] = [Σxy]
+// [Σx   n ][q]   [Σy ]
+const det  = sumX2 * n - sumX * sumX;
+const pAns = (sumXY * n - sumY * sumX) / det;
+const qAns = (sumX2 * sumY - sumX * sumXY) / det;
+
+// ============================================================
+// TABS
+// ============================================================
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+  if (name === 'data') renderDataScatter();
+  if (name === 'method2') initGDCharts();
+  if (name === 'method3') { /* step2+ unlocked on demand */ }
+}
+
+// ============================================================
+// DATA TAB
+// ============================================================
+function renderDataTable() {
+  const tbody = document.getElementById('data-table-body');
+  tbody.innerHTML = DATA.map((d, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td>${d.x}</td>
+      <td>${d.y}</td>
+      <td style="color:#2b4590;font-style:italic;">${d.x}p + q</td>
+    </tr>
+  `).join('');
+}
+
+let scatterChart = null;
+function renderDataScatter() {
+  if (scatterChart) { scatterChart.destroy(); scatterChart = null; }
+  const ctx = document.getElementById('scatter-chart').getContext('2d');
+  scatterChart = new Chart(ctx, {
+    type: 'scatter',
+    data: {
+      datasets: [{
+        label: '데이터 (x, y)',
+        data: DATA.map(d => ({x: d.x, y: d.y})),
+        backgroundColor: '#2b4590',
+        pointRadius: 7,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: true } },
+      scales: {
+        x: { title: { display: true, text: 'x (키 cm)' } },
+        y: { title: { display: true, text: 'y (몸무게 kg)' } }
+      }
+    }
+  });
+}
+
+// ============================================================
+// METHOD 1
+// ============================================================
+function renderSumTable() {
+  document.getElementById('sum-y-display').textContent = sumY.toFixed(1);
+  const tbody = document.getElementById('sum-table-body');
+  tbody.innerHTML = DATA.map((d, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td>${d.x}</td>
+      <td>${d.y}</td>
+      <td>
+        <input type="number" class="x2-input" data-idx="${i}" step="0.01"
+          placeholder="${(d.x*d.x).toFixed(2)}"
+          oninput="checkRowX2(${i})">
+      </td>
+      <td>
+        <input type="number" class="xy-input" data-idx="${i}" step="0.01"
+          placeholder="${(d.x*d.y).toFixed(2)}"
+          oninput="checkRowXY(${i})">
+      </td>
+    </tr>
+  `).join('');
+}
+
+function checkRowX2(i) {
+  const inp = document.querySelectorAll('.x2-input')[i];
+  const correct = parseFloat((DATA[i].x * DATA[i].x).toFixed(2));
+  const val = parseFloat(inp.value);
+  if (!isNaN(val)) {
+    inp.classList.toggle('correct', Math.abs(val - correct) < 0.1);
+    inp.classList.toggle('wrong', Math.abs(val - correct) >= 0.1);
+  }
+  checkSums();
+}
+function checkRowXY(i) {
+  const inp = document.querySelectorAll('.xy-input')[i];
+  const correct = parseFloat((DATA[i].x * DATA[i].y).toFixed(2));
+  const val = parseFloat(inp.value);
+  if (!isNaN(val)) {
+    inp.classList.toggle('correct', Math.abs(val - correct) < 0.1);
+    inp.classList.toggle('wrong', Math.abs(val - correct) >= 0.1);
+  }
+  checkSums();
+}
+
+function checkSums() {
+  const sx2 = parseFloat(document.getElementById('input-sum-x2').value);
+  const sxy = parseFloat(document.getElementById('input-sum-xy').value);
+  const hint = document.getElementById('sum-check-hint');
+
+  if (isNaN(sx2) && isNaN(sxy)) {
+    hint.className = 'check-hint info';
+    hint.textContent = '값을 채운 후 자동으로 확인됩니다.';
+    return;
+  }
+
+  const ok2 = !isNaN(sx2) && Math.abs(sx2 - sumX2) < 1;
+  const oxy = !isNaN(sxy) && Math.abs(sxy - sumXY) < 1;
+
+  if ((!isNaN(sx2) && !ok2) || (!isNaN(sxy) && !oxy)) {
+    hint.className = 'check-hint err';
+    hint.textContent = '틀린 값이 있습니다. 다시 확인하세요.';
+  } else if (ok2 && oxy) {
+    hint.className = 'check-hint ok';
+    hint.textContent = `✓ 정확합니다! Σx² = ${sumX2.toFixed(2)}, Σxy = ${sumXY.toFixed(2)}`;
+    unlockStep2();
+  } else {
+    hint.className = 'check-hint info';
+    hint.textContent = '계속 채워보세요...';
+  }
+}
+
+function revealSums() {
+  document.getElementById('input-sum-x2').value = sumX2.toFixed(2);
+  document.getElementById('input-sum-xy').value = sumXY.toFixed(2);
+  document.querySelectorAll('.x2-input').forEach((inp, i) => {
+    inp.value = (DATA[i].x * DATA[i].x).toFixed(2);
+    inp.classList.add('correct');
+  });
+  document.querySelectorAll('.xy-input').forEach((inp, i) => {
+    inp.value = (DATA[i].x * DATA[i].y).toFixed(2);
+    inp.classList.add('correct');
+  });
+  checkSums();
+}
+
+function clearSums() {
+  document.getElementById('input-sum-x2').value = '';
+  document.getElementById('input-sum-xy').value = '';
+  document.querySelectorAll('.x2-input, .xy-input').forEach(inp => {
+    inp.value = '';
+    inp.classList.remove('correct', 'wrong');
+  });
+  document.getElementById('sum-check-hint').className = 'check-hint info';
+  document.getElementById('sum-check-hint').textContent = '값을 채운 후 자동으로 확인됩니다.';
+}
+
+let step2unlocked = false;
+function unlockStep2() {
+  if (step2unlocked) return;
+  step2unlocked = true;
+  const box = document.getElementById('step2-box');
+  box.style.opacity = '1';
+  box.style.transition = 'opacity 0.5s';
+
+  document.getElementById('eq-display').innerHTML =
+    `<span class="eq-highlight">${sumX2.toFixed(2)}</span>·p + <span class="eq-highlight">${sumX.toFixed(1)}</span>·q = <span class="eq-result">${sumXY.toFixed(2)}</span>  &nbsp;···(1)<br>` +
+    `<span class="eq-highlight">${sumX.toFixed(1)}</span>·p + <span class="eq-highlight">${n}</span>·q = <span class="eq-result">${sumY.toFixed(1)}</span>  &nbsp;···(2)`;
+
+  document.getElementById('eq-hint').style.display = 'block';
+  document.getElementById('eq-hint').className = 'check-hint info';
+  document.getElementById('eq-hint').textContent =
+    `위 연립방정식을 풀면 p와 q를 구할 수 있습니다. 행렬식(det) = Σx²·n − Σx·Σx = ${det.toFixed(4)}`;
+
+  const step3 = document.getElementById('step3-box');
+  step3.style.opacity = '1';
+  step3.style.transition = 'opacity 0.5s';
+}
+
+function checkAnswer() {
+  const pv = parseFloat(document.getElementById('input-p').value);
+  const qv = parseFloat(document.getElementById('input-q').value);
+  const hint = document.getElementById('answer-hint');
+  if (isNaN(pv) || isNaN(qv)) { hint.className='check-hint info'; hint.textContent='p와 q를 입력하세요.'; return; }
+  const pOk = Math.abs(pv - pAns) < 0.01;
+  const qOk = Math.abs(qv - qAns) < 0.5;
+  if (pOk && qOk) {
+    hint.className = 'check-hint ok';
+    hint.textContent = `✓ 정확합니다! p ≈ ${pAns.toFixed(4)}, q ≈ ${qAns.toFixed(4)}`;
+    showM1Result();
+  } else {
+    hint.className = 'check-hint err';
+    let msg = '아직 맞지 않습니다. ';
+    if (!pOk) msg += `p가 다릅니다. `;
+    if (!qOk) msg += `q가 다릅니다.`;
+    hint.textContent = msg;
+  }
+}
+
+function revealAnswer() {
+  document.getElementById('input-p').value = pAns.toFixed(4);
+  document.getElementById('input-q').value = qAns.toFixed(4);
+  checkAnswer();
+}
+
+function showCramer() {
+  const cd = document.getElementById('cramer-detail');
+  cd.style.display = cd.style.display === 'none' ? 'block' : 'none';
+  const D  = det;
+  const Dp = sumXY * n - sumY * sumX;
+  const Dq = sumX2 * sumY - sumX * sumXY;
+  document.getElementById('cramer-content').innerHTML =
+    `행렬식 D = Σx²·n − Σx·Σx = ${sumX2.toFixed(2)}×${n} − ${sumX.toFixed(1)}² = ${D.toFixed(4)}\n\n` +
+    `Dp = Σxy·n − Σy·Σx = ${sumXY.toFixed(2)}×${n} − ${sumY.toFixed(1)}×${sumX.toFixed(1)} = ${Dp.toFixed(4)}\n\n` +
+    `Dq = Σx²·Σy − Σx·Σxy = ${sumX2.toFixed(2)}×${sumY.toFixed(1)} − ${sumX.toFixed(1)}×${sumXY.toFixed(2)} = ${Dq.toFixed(4)}\n\n` +
+    `p = Dp / D = ${Dp.toFixed(4)} / ${D.toFixed(4)} = ${pAns.toFixed(6)}\n` +
+    `q = Dq / D = ${Dq.toFixed(4)} / ${D.toFixed(4)} = ${qAns.toFixed(6)}`;
+}
+
+let m1Chart = null;
+function showM1Result() {
+  const box = document.getElementById('method1-result');
+  box.style.display = 'block';
+  document.getElementById('m1-result-vals').textContent =
+    `p = ${pAns.toFixed(4)},  q = ${qAns.toFixed(4)}`;
+  document.getElementById('m1-result-line').textContent =
+    `회귀직선: y = ${pAns.toFixed(4)}x + (${qAns.toFixed(4)})`;
+
+  if (m1Chart) { m1Chart.destroy(); m1Chart = null; }
+  const xMin = Math.min(...DATA.map(d=>d.x)) - 5;
+  const xMax = Math.max(...DATA.map(d=>d.x)) + 5;
+  const ctx = document.getElementById('m1-result-chart').getContext('2d');
+  m1Chart = new Chart(ctx, {
+    data: {
+      datasets: [
+        { type:'scatter', label:'데이터', data: DATA.map(d=>({x:d.x, y:d.y})),
+          backgroundColor:'rgba(255,255,255,0.9)', pointRadius:6 },
+        { type:'line', label:'회귀직선', data:[{x:xMin,y:pAns*xMin+qAns},{x:xMax,y:pAns*xMax+qAns}],
+          borderColor:'#63b3ed', borderWidth:2, pointRadius:0, fill:false }
+      ]
+    },
+    options: {
+      responsive:true, animation:false,
+      plugins:{ legend:{labels:{color:'white'}} },
+      scales:{
+        x:{ticks:{color:'rgba(255,255,255,0.7)'},grid:{color:'rgba(255,255,255,0.1)'}},
+        y:{ticks:{color:'rgba(255,255,255,0.7)'},grid:{color:'rgba(255,255,255,0.1)'}}
+      }
+    }
+  });
+}
+
+// ============================================================
+// METHOD 2 — GRADIENT DESCENT
+// ============================================================
+let gdState = null;
+let gdScatterChart = null, gdCostChart = null;
+// animTimer는 더 이상 사용하지 않음 (replayTimer로 대체)
+
+function cost(p, q) {
+  return 0.5 * DATA.reduce((s, d) => { const e = p*d.x + q - d.y; return s + e*e; }, 0);
+}
+function gradients(p, q) {
+  let gp = 0, gq = 0;
+  DATA.forEach(d => { const e = p*d.x + q - d.y; gp += e*d.x; gq += e; });
+  return {gp, gq};
+}
+
+function initGDCharts() {
+  if (gdScatterChart) return; // already initialized
+
+  const xMin = Math.min(...DATA.map(d=>d.x)) - 5;
+  const xMax = Math.max(...DATA.map(d=>d.x)) + 5;
+
+  const ctx1 = document.getElementById('gd-scatter-chart').getContext('2d');
+  gdScatterChart = new Chart(ctx1, {
+    data: {
+      datasets: [
+        { type:'scatter', label:'데이터', data: DATA.map(d=>({x:d.x,y:d.y})),
+          backgroundColor:'#2b4590', pointRadius:6 },
+        { type:'line', label:'현재 회귀선', data:[{x:xMin,y:0},{x:xMax,y:0}],
+          borderColor:'#e53e3e', borderWidth:2, pointRadius:0, fill:false, borderDash:[4,4] },
+        { type:'line', label:'해석해', data:[{x:xMin,y:pAns*xMin+qAns},{x:xMax,y:pAns*xMax+qAns}],
+          borderColor:'#38a169', borderWidth:1.5, pointRadius:0, fill:false }
+      ]
+    },
+    options: {
+      responsive:true, animation:false,
+      plugins:{ legend:{display:true} },
+      scales:{
+        x:{title:{display:true, text:'x'}},
+        y:{title:{display:true, text:'y'}}
+      }
+    }
+  });
+
+  const ctx2 = document.getElementById('gd-cost-chart').getContext('2d');
+  gdCostChart = new Chart(ctx2, {
+    type:'line',
+    data: { labels:[], datasets:[{ label:'J(p,q)', data:[],
+      borderColor:'#dd6b20', backgroundColor:'rgba(221,107,32,0.1)',
+      borderWidth:2, pointRadius:0, fill:true }] },
+    options: {
+      responsive:true, animation:false,
+      plugins:{ legend:{display:true} },
+      scales:{
+        x:{title:{display:true, text:'반복 횟수'}},
+        y:{title:{display:true, text:'비용 J'}, type:'logarithmic'}
+      }
+    }
+  });
+
+  // show analytic answer
+  document.getElementById('cmp-analytic').innerHTML =
+    `p = ${pAns.toFixed(4)}<br>q = ${qAns.toFixed(4)}`;
+}
+
+// ── 핵심 계산 (UI 없음, 순수 수치 업데이트) ──────────────────
+function stepGDCore() {
+  const {gp, gq} = gradients(gdState.p, gdState.q);
+  gdState.p -= gdState.lr * gp;
+  gdState.q -= gdState.lr * gq;
+  gdState.iter++;
+  const c = cost(gdState.p, gdState.q);
+  return {gp, gq, c};
+}
+
+// 히스토리에 현재 상태 추가 (최대 3000 프레임)
+function pushHistory(c) {
+  if (gdState.history.length >= 3000) return;
+  gdState.history.push({p: gdState.p, q: gdState.q, cost: c, iter: gdState.iter});
+}
+
+// 로그 기록 (logStep 간격)
+function addToLog(gp, gq, c) {
+  const logStep = parseInt(document.getElementById('gd-logstep').value);
+  if (gdState.iter % logStep === 0) {
+    logGD(`iter ${gdState.iter}: p=${gdState.p.toFixed(5)}, q=${gdState.q.toFixed(5)}, J=${c.toFixed(5)}, ∂p=${gp.toFixed(4)}, ∂q=${gq.toFixed(4)}`);
+  }
+}
+
+function updateProgress() {
+  document.getElementById('progress-bar').style.width =
+    Math.min(100, (gdState.iter / gdState.maxIter) * 100) + '%';
+}
+
+function isDone() {
+  return gdState.converged || gdState.iter >= gdState.maxIter;
+}
+
+// ── 시작 (초기화만, 계산 없음) ────────────────────────────────
+function startGD() {
+  stopReplay();
+  const lr      = parseFloat(document.getElementById('gd-lr').value);
+  const p0      = parseFloat(document.getElementById('gd-p0').value);
+  const q0      = parseFloat(document.getElementById('gd-q0').value);
+  const maxIter = parseInt(document.getElementById('gd-maxiter').value);
+  const eps     = parseFloat(document.getElementById('gd-eps').value);
+  const c0      = cost(p0, q0);
+
+  gdState = { p: p0, q: q0, iter: 0, lr, maxIter, eps, converged: false,
+    history: [{p: p0, q: q0, cost: c0, iter: 0}] };
+
+  document.getElementById('gd-log').innerHTML = '';
+  clearCostChart();
+  resetScatterLine(p0, q0);
+
+  ['step-btn','nstep-btn','runall-btn','anim-btn'].forEach(
+    id => document.getElementById(id).disabled = false);
+  document.getElementById('progress-wrap').style.display = 'block';
+  document.getElementById('progress-bar').style.width = '0%';
+  document.getElementById('anim-status').textContent = '';
+  document.getElementById('cmp-gd').innerHTML = '—';
+
+  updateGDStatus(null, null, c0);
+  logGD(`▶ 시작: p₀=${p0}, q₀=${q0}, α=${lr}, maxIter=${maxIter}, ε=${eps}`);
+  initGDCharts();
+}
+
+// ── 한 스텝 (혹은 수동 모드 패널 열기) ───────────────────────
+function handleStep() {
+  if (manualMode) { openManualPanel(); return; }
+  if (!gdState || isDone()) return;
+  const {gp, gq, c} = stepGDCore();
+  pushHistory(c);
+  addToLog(gp, gq, c);
+  updateGDStatus(gp, gq, c);
+  updateGDCharts();
+  updateProgress();
+  if (Math.abs(gp) < gdState.eps && Math.abs(gq) < gdState.eps) {
+    gdState.converged = true;
+    logGD(`✓ 수렴! iter=${gdState.iter}`);
+    updateFinalCompare();
+  } else if (gdState.iter >= gdState.maxIter) {
+    logGD(`최대 반복 도달 (${gdState.maxIter}회)`);
+    updateFinalCompare();
+  }
+  document.getElementById('anim-status').textContent =
+    `히스토리 ${gdState.history.length}프레임`;
+}
+
+// ── N 스텝 자동 실행 ──────────────────────────────────────────
+function runNSteps() {
+  if (!gdState || isDone()) return;
+  const n = Math.max(1, parseInt(document.getElementById('gd-nsteps').value) || 1);
+  // 히스토리 프레임 간격: n이 클수록 드물게 저장 (목표 ≤200 추가 프레임)
+  const histInterval = Math.max(1, Math.floor(n / 200));
+  let lastGp = 0, lastGq = 0, lastC = gdState.history[gdState.history.length-1]?.cost ?? 0;
+
+  for (let i = 0; i < n; i++) {
+    if (isDone()) break;
+    ({gp: lastGp, gq: lastGq, c: lastC} = stepGDCore());
+    if ((i+1) % histInterval === 0) pushHistory(lastC);
+    addToLog(lastGp, lastGq, lastC);
+    if (Math.abs(lastGp) < gdState.eps && Math.abs(lastGq) < gdState.eps) {
+      gdState.converged = true; break;
+    }
+  }
+  pushHistory(lastC); // 마지막 상태는 항상 저장
+  updateGDStatus(lastGp, lastGq, lastC);
+  updateGDCharts();
+  updateProgress();
+  if (isDone()) {
+    logGD(gdState.converged ? `✓ 수렴! iter=${gdState.iter}` : `최대 반복 도달 (${gdState.maxIter}회)`);
+    updateFinalCompare();
+  }
+  document.getElementById('anim-status').textContent =
+    `히스토리 ${gdState.history.length}프레임 저장됨`;
+}
+
+// ── 전체 실행 (수렴 또는 maxIter까지) ────────────────────────
+function runAll() {
+  if (!gdState || isDone()) return;
+  const remaining = gdState.maxIter - gdState.iter;
+  // 목표: 히스토리에 ≤600 프레임 추가
+  const histInterval = Math.max(1, Math.floor(remaining / 600));
+  let lastGp = 0, lastGq = 0, lastC = 0;
+  let step = 0;
+
+  while (!isDone()) {
+    ({gp: lastGp, gq: lastGq, c: lastC} = stepGDCore());
+    step++;
+    if (step % histInterval === 0) pushHistory(lastC);
+    addToLog(lastGp, lastGq, lastC);
+    if (Math.abs(lastGp) < gdState.eps && Math.abs(lastGq) < gdState.eps) {
+      gdState.converged = true;
+    }
+  }
+  pushHistory(lastC);
+  updateGDStatus(lastGp, lastGq, lastC);
+  updateGDCharts();
+  document.getElementById('progress-bar').style.width = '100%';
+  logGD(gdState.converged
+    ? `✓ 수렴! iter=${gdState.iter}, p=${gdState.p.toFixed(6)}, q=${gdState.q.toFixed(6)}`
+    : `최대 반복 도달 (${gdState.maxIter}회)`);
+  updateFinalCompare();
+  document.getElementById('anim-status').textContent =
+    `히스토리 ${gdState.history.length}프레임 저장됨 — 재생 준비 완료`;
+}
+
+// ── 히스토리 재생 (새 계산 없음) ─────────────────────────────
+let replayTimer = null;
+let replayIdx = 0;
+
+function replayAnimation() {
+  if (!gdState || gdState.history.length < 2) {
+    alert('먼저 계산을 실행하세요 (한 스텝 / N스텝 / 전체 실행).');
+    return;
+  }
+  if (replayTimer) { stopReplay(); return; }  // 일시정지
+
+  replayIdx = 0;
+  clearCostChart();
+  const h = gdState.history;
+  const speed = parseInt(document.getElementById('anim-speed').value);
+  // 전체 재생 시간: speed=1 → ~8초, speed=10 → ~0.5초
+  const totalMs = (11 - speed) * 600;
+  const framesPerTick = Math.max(1, Math.ceil(h.length / (totalMs / 40)));
+  const xMin = Math.min(...DATA.map(d=>d.x)) - 5;
+  const xMax = Math.max(...DATA.map(d=>d.x)) + 5;
+
+  document.getElementById('anim-btn').textContent = '⏸ 일시정지';
+  resetScatterLine(h[0].p, h[0].q);
+
+  replayTimer = setInterval(() => {
+    const end = Math.min(replayIdx + framesPerTick - 1, h.length - 1);
+
+    // 산점도: 현재 프레임의 회귀선
+    const fr = h[end];
+    gdScatterChart.data.datasets[1].data = [
+      {x: xMin, y: fr.p * xMin + fr.q},
+      {x: xMax, y: fr.p * xMax + fr.q}
+    ];
+    gdScatterChart.update('none');
+
+    // 비용 차트: 누적 추가
+    for (let i = replayIdx; i <= end; i++) {
+      gdCostChart.data.labels.push(h[i].iter);
+      gdCostChart.data.datasets[0].data.push(h[i].cost);
+    }
+    gdCostChart.update('none');
+
+    // 상태 표시
+    document.getElementById('s-iter').textContent = fr.iter;
+    document.getElementById('s-p').textContent    = fr.p.toFixed(5);
+    document.getElementById('s-q').textContent    = fr.q.toFixed(5);
+    document.getElementById('s-cost').textContent = fr.cost.toExponential(4);
+    document.getElementById('anim-status').textContent =
+      `재생 중: ${fr.iter}/${h[h.length-1].iter} iter (${Math.round((end+1)/h.length*100)}%)`;
+
+    replayIdx = end + 1;
+    if (replayIdx >= h.length) stopReplay();
+  }, 40);
+}
+
+function stopReplay() {
+  if (replayTimer) { clearInterval(replayTimer); replayTimer = null; }
+  document.getElementById('anim-btn').textContent = '⏵ 히스토리 재생';
+  if (gdState && gdState.history.length > 0) {
+    const last = gdState.history[gdState.history.length - 1];
+    document.getElementById('anim-status').textContent =
+      `재생 완료 | 히스토리 ${gdState.history.length}프레임`;
+    updateGDStatus(null, null, last.cost);
+  }
+}
+
+function clearCostChart() {
+  if (!gdCostChart) return;
+  gdCostChart.data.labels = [];
+  gdCostChart.data.datasets[0].data = [];
+  gdCostChart.update('none');
+}
+
+function resetScatterLine(p, q) {
+  if (!gdScatterChart) return;
+  const xMin = Math.min(...DATA.map(d=>d.x)) - 5;
+  const xMax = Math.max(...DATA.map(d=>d.x)) + 5;
+  gdScatterChart.data.datasets[1].data = [{x:xMin,y:p*xMin+q},{x:xMax,y:p*xMax+q}];
+  gdScatterChart.update('none');
+}
+
+// ── 리셋 ────────────────────────────────────────────────────
+function resetGD() {
+  // 재생 중단
+  stopReplay();
+
+  // 수동 패널 닫기
+  document.getElementById('manual-panel').style.display = 'none';
+  pendingStep = null;
+
+  // 수동 모드 버튼 비활성화 표시 유지 (모드 자체는 그대로 두되 버튼 외관만)
+  // (사용자가 직접 끄도록 — 모드 강제 해제하면 혼란스러울 수 있음)
+
+  // 상태 초기화
+  gdState = null;
+  replayIdx = 0;
+
+  // 버튼 비활성화
+  ['step-btn','nstep-btn','runall-btn','anim-btn'].forEach(
+    id => document.getElementById(id).disabled = true);
+  document.getElementById('anim-btn').textContent = '⏵ 히스토리 재생';
+
+  // 진행바 숨기기
+  document.getElementById('progress-wrap').style.display = 'none';
+  document.getElementById('progress-bar').style.width = '0%';
+
+  // 텍스트 초기화
+  document.getElementById('gd-log').innerHTML = '';
+  document.getElementById('anim-status').textContent = '';
+  ['s-iter','s-p','s-q','s-cost','s-gp','s-gq'].forEach(
+    id => document.getElementById(id).textContent = '—');
+  document.getElementById('cmp-gd').innerHTML = '—';
+
+  // 산점도: 회귀선만 제거 (데이터 점은 유지)
+  if (gdScatterChart) {
+    gdScatterChart.data.datasets[1].data = [];   // 선 완전히 제거
+    gdScatterChart.update('none');
+  }
+
+  // 비용 차트 초기화
+  clearCostChart();
+}
+
+function updateGDStatus(gp, gq, c) {
+  if (!gdState) return;
+  document.getElementById('s-iter').textContent = gdState.iter;
+  document.getElementById('s-p').textContent = gdState.p.toFixed(5);
+  document.getElementById('s-q').textContent = gdState.q.toFixed(5);
+  document.getElementById('s-cost').textContent = (c !== undefined ? c : cost(gdState.p, gdState.q)).toExponential(4);
+  if (gp !== undefined) document.getElementById('s-gp').textContent = gp.toExponential(4);
+  if (gq !== undefined) document.getElementById('s-gq').textContent = gq.toExponential(4);
+}
+
+function updateGDCharts() {
+  if (!gdState || !gdScatterChart) return;
+  resetScatterLine(gdState.p, gdState.q);
+  // 비용 차트: history 전체 표시
+  if (gdCostChart && gdState.history.length > 0) {
+    gdCostChart.data.labels = gdState.history.map(pt => pt.iter);
+    gdCostChart.data.datasets[0].data = gdState.history.map(pt => pt.cost);
+    gdCostChart.update('none');
+  }
+}
+
+function updateFinalCompare() {
+  if (!gdState) return;
+  document.getElementById('cmp-gd').innerHTML =
+    `p = ${gdState.p.toFixed(4)}<br>q = ${gdState.q.toFixed(4)}`;
+}
+
+function logGD(msg) {
+  const box = document.getElementById('gd-log');
+  const isConverge = msg.startsWith('✓');
+  box.innerHTML += `<span class="${isConverge ? 'log-converge' : 'log-iter'}">${msg}</span>\n`;
+  box.scrollTop = box.scrollHeight;
+}
+
+document.getElementById('anim-speed').addEventListener('input', function() {
+  document.getElementById('speed-label').textContent = this.value;
+});
+
+// ============================================================
+// MANUAL STEP MODE
+// ============================================================
+let manualMode = false;
+let pendingStep = null;  // { gp, gq, newP, newQ } — computed but not yet applied
+
+function toggleManualMode() {
+  manualMode = !manualMode;
+  const btn = document.getElementById('manual-toggle');
+  btn.classList.toggle('active', manualMode);
+  if (!manualMode) {
+    document.getElementById('manual-panel').style.display = 'none';
+    pendingStep = null;
+  }
+}
+
+// handleStep is defined later in the GD section
+
+function openManualPanel() {
+  if (!gdState || isDone()) return;
+
+  const { gp, gq } = gradients(gdState.p, gdState.q);
+  const dp   = gdState.lr * gp;   // α × ∂J/∂p  (이동량)
+  const dq   = gdState.lr * gq;   // α × ∂J/∂q
+  const newP = gdState.p - dp;
+  const newQ = gdState.q - dq;
+  pendingStep = { gp, gq, dp, dq, newP, newQ };
+
+  // ── 상태 표시줄 ──
+  document.getElementById('ms-iter-badge').textContent = `iter ${gdState.iter} → ${gdState.iter + 1}`;
+  document.getElementById('ms-p-cur').textContent  = gdState.p.toExponential(6);
+  document.getElementById('ms-q-cur').textContent  = gdState.q.toExponential(6);
+  document.getElementById('ms-lr-cur').textContent = gdState.lr;
+  document.getElementById('ms-j-cur').textContent  = cost(gdState.p, gdState.q).toExponential(5);
+
+  // ── Block A: 잔차 테이블 ──
+  buildResidualTable(gdState.p, gdState.q);
+
+  // ── Block B: 그래디언트 입력란 초기화 ──
+  ['ms-gp-inp','ms-gq-inp'].forEach(id => {
+    const el = document.getElementById(id);
+    el.value = ''; el.classList.remove('correct','wrong');
+  });
+  ['ms-gp-check','ms-gq-check'].forEach(id => document.getElementById(id).textContent = '');
+  setHint('ms-grad-hint', 'info', 'A의 Σeᵢxᵢ → ∂J/∂p,  Σeᵢ → ∂J/∂q 에 입력하세요.');
+
+  // ── Block C: 이동량 (잠금 상태) ──
+  lockBlock('ms-block-C');
+  document.getElementById('ms-alpha-show-p').textContent = `α=${gdState.lr}`;
+  document.getElementById('ms-alpha-show-q').textContent = `α=${gdState.lr}`;
+  document.getElementById('ms-gp-show').textContent = '∂J/∂p';
+  document.getElementById('ms-gq-show').textContent = '∂J/∂q';
+  ['ms-dp-inp','ms-dq-inp'].forEach(id => {
+    const el = document.getElementById(id);
+    el.value = ''; el.disabled = true; el.classList.remove('correct','wrong');
+  });
+  ['ms-dp-check','ms-dq-check'].forEach(id => document.getElementById(id).textContent = '');
+  document.getElementById('ms-reveal-lr-btn').disabled = true;
+  setHint('ms-lr-hint', 'info', 'B에서 그래디언트를 확인한 후 입력하세요.');
+
+  // ── Block D: 업데이트 (잠금 상태) ──
+  lockBlock('ms-block-D');
+  ['ms-p-old-show','ms-q-old-show','ms-dp-show','ms-dq-show'].forEach(id =>
+    document.getElementById(id).textContent = '?');
+  ['ms-pnew-inp','ms-qnew-inp'].forEach(id => {
+    const el = document.getElementById(id);
+    el.value = ''; el.disabled = true; el.classList.remove('correct','wrong');
+  });
+  ['ms-pnew-check','ms-qnew-check'].forEach(id => document.getElementById(id).textContent = '');
+  document.getElementById('ms-reveal-upd-btn').disabled = true;
+  setHint('ms-update-hint', 'info', 'C에서 이동량을 확인한 후 입력하세요.');
+  document.getElementById('ms-apply-btn').disabled = true;
+  document.getElementById('ms-apply-hint').textContent = '';
+
+  document.getElementById('manual-panel').style.display = 'block';
+  document.getElementById('manual-panel').scrollIntoView({ behavior:'smooth', block:'nearest' });
+}
+
+function lockBlock(id) {
+  document.getElementById(id).style.opacity = '0.45';
+  document.getElementById(id).style.pointerEvents = 'none';
+}
+function unlockBlock(id) {
+  document.getElementById(id).style.opacity = '1';
+  document.getElementById(id).style.transition = 'opacity 0.4s';
+  document.getElementById(id).style.pointerEvents = '';
+}
+function setHint(id, type, msg) {
+  const el = document.getElementById(id);
+  el.className = `check-hint ${type}`;
+  el.textContent = msg;
+}
+
+function buildResidualTable(p, q) {
+  const tbody = document.getElementById('ms-resid-tbody');
+  tbody.innerHTML = DATA.map((d, i) => {
+    const pred = p * d.x + q;
+    const ei   = pred - d.y;
+    const eixi = ei * d.x;
+    return `<tr>
+      <td>${i+1}</td>
+      <td>${d.x}</td>
+      <td>${d.y}</td>
+      <td class="ms-formula" style="color:#2b4590;">${pred.toFixed(5)}</td>
+      <td><input type="number" class="ms-inp ms-e-inp" data-idx="${i}" step="0.00001"
+          placeholder="${ei.toFixed(5)}" oninput="msCheckResidRow(${i})"></td>
+      <td><input type="number" class="ms-inp ms-ex-inp" data-idx="${i}" step="0.001"
+          placeholder="${eixi.toFixed(4)}" oninput="msCheckResidRow(${i})"></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('ms-sum-e').value  = '';
+  document.getElementById('ms-sum-ex').value = '';
+  setHint('ms-resid-hint', 'info', 'eᵢ와 eᵢ·xᵢ를 계산하고 아래 합계도 입력하세요.');
+}
+
+function msCheckResidRow(i) {
+  const p = gdState.p, q = gdState.q;
+  const ei   = p * DATA[i].x + q - DATA[i].y;
+  const eixi = ei * DATA[i].x;
+  const eInp  = document.querySelectorAll('.ms-e-inp')[i];
+  const exInp = document.querySelectorAll('.ms-ex-inp')[i];
+  if (eInp.value !== '') {
+    const v = parseFloat(eInp.value);
+    eInp.classList.toggle('correct', Math.abs(v - ei)   < 0.001);
+    eInp.classList.toggle('wrong',   Math.abs(v - ei)   >= 0.001);
+  }
+  if (exInp.value !== '') {
+    const v = parseFloat(exInp.value);
+    exInp.classList.toggle('correct', Math.abs(v - eixi) < 0.1);
+    exInp.classList.toggle('wrong',   Math.abs(v - eixi) >= 0.1);
+  }
+  msCheckGrad();
+}
+
+function msCheckGrad() {
+  if (!pendingStep || !gdState) return;
+  const trueGp = pendingStep.gp;
+  const trueGq = pendingStep.gq;
+  const tol = 0.1;
+
+  // 잔차 합계 확인
+  const sumE  = parseFloat(document.getElementById('ms-sum-e').value);
+  const sumEx = parseFloat(document.getElementById('ms-sum-ex').value);
+  if (!isNaN(sumE) || !isNaN(sumEx)) {
+    const seOk  = isNaN(sumE)  || Math.abs(sumE  - trueGq) < tol;
+    const sexOk = isNaN(sumEx) || Math.abs(sumEx - trueGp) < tol;
+    if (!seOk || !sexOk) {
+      setHint('ms-resid-hint', 'err', '합계가 맞지 않습니다. 개별 eᵢ 값을 다시 확인하세요.');
+    } else if (!isNaN(sumE) && !isNaN(sumEx)) {
+      setHint('ms-resid-hint', 'ok', `✓ 합계 정확! Σeᵢ=${trueGq.toFixed(4)}, Σeᵢxᵢ=${trueGp.toFixed(4)}`);
+    }
+  }
+
+  // 그래디언트 입력 확인
+  const gpVal = parseFloat(document.getElementById('ms-gp-inp').value);
+  const gqVal = parseFloat(document.getElementById('ms-gq-inp').value);
+  let gpOk = false, gqOk = false;
+
+  if (!isNaN(gpVal)) {
+    gpOk = Math.abs(gpVal - trueGp) < tol;
+    document.getElementById('ms-gp-check').textContent = gpOk ? '✓' : '✗';
+    document.getElementById('ms-gp-check').className   = gpOk ? 'ms-ok' : 'ms-err';
+    document.getElementById('ms-gp-inp').classList.toggle('correct', gpOk);
+    document.getElementById('ms-gp-inp').classList.toggle('wrong',   !gpOk);
+  }
+  if (!isNaN(gqVal)) {
+    gqOk = Math.abs(gqVal - trueGq) < tol;
+    document.getElementById('ms-gq-check').textContent = gqOk ? '✓' : '✗';
+    document.getElementById('ms-gq-check').className   = gqOk ? 'ms-ok' : 'ms-err';
+    document.getElementById('ms-gq-inp').classList.toggle('correct', gqOk);
+    document.getElementById('ms-gq-inp').classList.toggle('wrong',   !gqOk);
+  }
+
+  if (gpOk && gqOk) {
+    setHint('ms-grad-hint', 'ok',
+      `✓ 정확! ∂J/∂p = ${trueGp.toFixed(5)},  ∂J/∂q = ${trueGq.toFixed(5)}`);
+    // Block C 잠금 해제 + 실제 숫자 표시
+    unlockBlock('ms-block-C');
+    document.getElementById('ms-gp-show').textContent = trueGp.toFixed(5);
+    document.getElementById('ms-gq-show').textContent = trueGq.toFixed(5);
+    document.getElementById('ms-dp-inp').disabled = false;
+    document.getElementById('ms-dq-inp').disabled = false;
+    document.getElementById('ms-reveal-lr-btn').disabled = false;
+    setHint('ms-lr-hint', 'info',
+      `Δp = ${gdState.lr} × ${trueGp.toFixed(5)},  Δq = ${gdState.lr} × ${trueGq.toFixed(5)}  를 계산해서 입력하세요`);
+  } else if (!isNaN(gpVal) || !isNaN(gqVal)) {
+    setHint('ms-grad-hint', 'err', '맞지 않습니다. 잔차 합계(Σeᵢ, Σeᵢxᵢ)를 확인하세요.');
+  }
+}
+
+function msCheckLR() {
+  if (!pendingStep || !gdState) return;
+  const trueDp = pendingStep.dp;
+  const trueDq = pendingStep.dq;
+  const tol = Math.max(1e-7, Math.abs(trueDp) * 0.001); // 상대 허용오차 0.1%
+
+  const dpVal = parseFloat(document.getElementById('ms-dp-inp').value);
+  const dqVal = parseFloat(document.getElementById('ms-dq-inp').value);
+  let dpOk = false, dqOk = false;
+
+  if (!isNaN(dpVal)) {
+    dpOk = Math.abs(dpVal - trueDp) < tol;
+    document.getElementById('ms-dp-check').textContent = dpOk ? '✓' : '✗';
+    document.getElementById('ms-dp-check').className   = dpOk ? 'ms-ok' : 'ms-err';
+    document.getElementById('ms-dp-inp').classList.toggle('correct', dpOk);
+    document.getElementById('ms-dp-inp').classList.toggle('wrong',   !dpOk);
+  }
+  if (!isNaN(dqVal)) {
+    dqOk = Math.abs(dqVal - trueDq) < Math.max(1e-7, Math.abs(trueDq) * 0.001);
+    document.getElementById('ms-dq-check').textContent = dqOk ? '✓' : '✗';
+    document.getElementById('ms-dq-check').className   = dqOk ? 'ms-ok' : 'ms-err';
+    document.getElementById('ms-dq-inp').classList.toggle('correct', dqOk);
+    document.getElementById('ms-dq-inp').classList.toggle('wrong',   !dqOk);
+  }
+
+  if (dpOk && dqOk) {
+    setHint('ms-lr-hint', 'ok',
+      `✓ 이동량 정확! Δp = ${trueDp.toExponential(5)},  Δq = ${trueDq.toExponential(5)}`);
+    // Block D 잠금 해제 + 실제 숫자 표시
+    unlockBlock('ms-block-D');
+    document.getElementById('ms-p-old-show').textContent = gdState.p.toExponential(6);
+    document.getElementById('ms-q-old-show').textContent = gdState.q.toExponential(6);
+    document.getElementById('ms-dp-show').textContent    = trueDp.toExponential(6);
+    document.getElementById('ms-dq-show').textContent    = trueDq.toExponential(6);
+    document.getElementById('ms-pnew-inp').disabled = false;
+    document.getElementById('ms-qnew-inp').disabled = false;
+    document.getElementById('ms-reveal-upd-btn').disabled = false;
+    setHint('ms-update-hint', 'info',
+      `p_new = ${gdState.p.toExponential(5)} − ${trueDp.toExponential(5)},  q_new = ${gdState.q.toExponential(5)} − ${trueDq.toExponential(5)}`);
+  } else if (!isNaN(dpVal) || !isNaN(dqVal)) {
+    setHint('ms-lr-hint', 'err', '맞지 않습니다. α × 그래디언트를 다시 계산하세요.');
+  }
+}
+
+function msCheckUpdate() {
+  if (!pendingStep) return;
+  const tol = Math.max(1e-7, Math.abs(pendingStep.newP) * 0.0001);
+  const pNewVal = parseFloat(document.getElementById('ms-pnew-inp').value);
+  const qNewVal = parseFloat(document.getElementById('ms-qnew-inp').value);
+  let pOk = false, qOk = false;
+
+  if (!isNaN(pNewVal)) {
+    pOk = Math.abs(pNewVal - pendingStep.newP) < tol;
+    document.getElementById('ms-pnew-check').textContent = pOk ? '✓' : '✗';
+    document.getElementById('ms-pnew-check').className   = pOk ? 'ms-ok' : 'ms-err';
+    document.getElementById('ms-pnew-inp').classList.toggle('correct', pOk);
+    document.getElementById('ms-pnew-inp').classList.toggle('wrong',   !pOk);
+  }
+  if (!isNaN(qNewVal)) {
+    qOk = Math.abs(qNewVal - pendingStep.newQ) < Math.max(1e-5, Math.abs(pendingStep.newQ) * 0.0001);
+    document.getElementById('ms-qnew-check').textContent = qOk ? '✓' : '✗';
+    document.getElementById('ms-qnew-check').className   = qOk ? 'ms-ok' : 'ms-err';
+    document.getElementById('ms-qnew-inp').classList.toggle('correct', qOk);
+    document.getElementById('ms-qnew-inp').classList.toggle('wrong',   !qOk);
+  }
+
+  if (pOk && qOk) {
+    setHint('ms-update-hint', 'ok', '✓ 정확합니다! 스텝을 적용할 수 있습니다.');
+    document.getElementById('ms-apply-btn').disabled = false;
+  } else if (!isNaN(pNewVal) || !isNaN(qNewVal)) {
+    setHint('ms-update-hint', 'err', '맞지 않습니다. p_old − Δp, q_old − Δq 를 확인하세요.');
+    document.getElementById('ms-apply-btn').disabled = true;
+  }
+}
+
+function msRevealResiduals() {
+  const p = gdState.p, q = gdState.q;
+  document.querySelectorAll('.ms-e-inp').forEach((inp, i) => {
+    inp.value = (p * DATA[i].x + q - DATA[i].y).toFixed(6);
+    inp.classList.add('correct'); inp.classList.remove('wrong');
+  });
+  document.querySelectorAll('.ms-ex-inp').forEach((inp, i) => {
+    const ei = p * DATA[i].x + q - DATA[i].y;
+    inp.value = (ei * DATA[i].x).toFixed(5);
+    inp.classList.add('correct'); inp.classList.remove('wrong');
+  });
+  document.getElementById('ms-sum-e').value  = pendingStep.gq.toFixed(6);
+  document.getElementById('ms-sum-ex').value = pendingStep.gp.toFixed(5);
+  msCheckGrad();
+}
+
+function msClearResiduals() {
+  document.querySelectorAll('.ms-e-inp, .ms-ex-inp').forEach(inp => {
+    inp.value = ''; inp.classList.remove('correct','wrong');
+  });
+  document.getElementById('ms-sum-e').value  = '';
+  document.getElementById('ms-sum-ex').value = '';
+  setHint('ms-resid-hint', 'info', 'eᵢ와 eᵢ·xᵢ를 계산하고 아래 합계도 입력하세요.');
+}
+
+function msRevealGrad() {
+  document.getElementById('ms-gp-inp').value = pendingStep.gp.toFixed(5);
+  document.getElementById('ms-gq-inp').value = pendingStep.gq.toFixed(5);
+  msCheckGrad();
+}
+
+function msRevealLR() {
+  document.getElementById('ms-dp-inp').value = pendingStep.dp.toExponential(7);
+  document.getElementById('ms-dq-inp').value = pendingStep.dq.toExponential(7);
+  msCheckLR();
+}
+
+function msRevealUpdate() {
+  document.getElementById('ms-pnew-inp').value = pendingStep.newP.toExponential(7);
+  document.getElementById('ms-qnew-inp').value = pendingStep.newQ.toExponential(7);
+  msCheckUpdate();
+}
+
+function applyManualStep() {
+  if (!pendingStep || !gdState) return;
+  gdState.p = pendingStep.newP;
+  gdState.q = pendingStep.newQ;
+  gdState.iter++;
+  const c = cost(gdState.p, gdState.q);
+  pushHistory(c);
+  updateGDStatus(pendingStep.gp, pendingStep.gq, c);
+  updateGDCharts();
+  updateProgress();
+  logGD(`[수동] iter ${gdState.iter}: p=${gdState.p.toFixed(5)}, q=${gdState.q.toFixed(5)}, J=${c.toFixed(5)}`);
+  document.getElementById('anim-status').textContent =
+    `히스토리 ${gdState.history.length}프레임`;
+
+  if (Math.abs(pendingStep.gp) < gdState.eps && Math.abs(pendingStep.gq) < gdState.eps) {
+    gdState.converged = true;
+    logGD(`✓ 수렴! iter=${gdState.iter}`);
+    updateFinalCompare();
+    document.getElementById('ms-apply-hint').textContent = '수렴 완료!';
+  } else if (gdState.iter >= gdState.maxIter) {
+    logGD(`최대 반복 도달`);
+    updateFinalCompare();
+  }
+  pendingStep = null;
+  document.getElementById('manual-panel').style.display = 'none';
+}
+
+function msSkipToNext() {
+  pendingStep = null;
+  document.getElementById('manual-panel').style.display = 'none';
+  // manualMode를 잠시 끄고 한 스텝 실행
+  const prev = manualMode; manualMode = false;
+  handleStep();
+  manualMode = prev;
+}
+
+// ============================================================
+// METHOD 3 — Correlation coefficient & Standard Deviation
+// ============================================================
+
+// Pre-compute method 3 values
+const xBar = sumX / n;
+const yBar = sumY / n;
+const sumDx2  = DATA.reduce((s, d) => s + (d.x - xBar)**2, 0);
+const sumDy2  = DATA.reduce((s, d) => s + (d.y - yBar)**2, 0);
+const sumDxDy = DATA.reduce((s, d) => s + (d.x - xBar)*(d.y - yBar), 0);
+const sigmaX = Math.sqrt(sumDx2 / n);
+const sigmaY = Math.sqrt(sumDy2 / n);
+const rxy    = sumDxDy / (n * sigmaX * sigmaY);
+const p3Ans  = rxy * sigmaY / sigmaX;   // = pAns (same result)
+const q3Ans  = yBar - p3Ans * xBar;     // = qAns
+
+let m3Step2Unlocked = false, m3Step3Unlocked = false, m3Step4Unlocked = false;
+
+function m3CheckMeans() {
+  const xb = parseFloat(document.getElementById('m3-xbar').value);
+  const yb = parseFloat(document.getElementById('m3-ybar').value);
+  const hint = document.getElementById('m3-mean-hint');
+  let allOk = true;
+  if (!isNaN(xb)) {
+    const ok = Math.abs(xb - xBar) < 0.01;
+    document.getElementById('m3-xbar-check').textContent = ok ? '✓' : '✗';
+    document.getElementById('m3-xbar-check').style.color = ok ? '#38a169' : '#e53e3e';
+    if (!ok) allOk = false;
+  }
+  if (!isNaN(yb)) {
+    const ok = Math.abs(yb - yBar) < 0.01;
+    document.getElementById('m3-ybar-check').textContent = ok ? '✓' : '✗';
+    document.getElementById('m3-ybar-check').style.color = ok ? '#38a169' : '#e53e3e';
+    if (!ok) allOk = false;
+  }
+  if (!isNaN(xb) && !isNaN(yb) && Math.abs(xb-xBar)<0.01 && Math.abs(yb-yBar)<0.01) {
+    hint.className = 'check-hint ok';
+    hint.textContent = `✓ 정확합니다! x̄ = ${xBar.toFixed(4)}, ȳ = ${yBar.toFixed(4)}`;
+    m3UnlockStep2();
+  } else if (!isNaN(xb) || !isNaN(yb)) {
+    hint.className = allOk ? 'check-hint info' : 'check-hint err';
+    hint.textContent = allOk ? '계속 입력하세요...' : '틀린 값이 있습니다.';
+  }
+}
+
+function m3RevealMeans() {
+  document.getElementById('m3-xbar').value = xBar.toFixed(4);
+  document.getElementById('m3-ybar').value = yBar.toFixed(4);
+  m3CheckMeans();
+}
+
+function m3UnlockStep2() {
+  if (m3Step2Unlocked) return;
+  m3Step2Unlocked = true;
+  const box = document.getElementById('m3-step2-box');
+  box.style.opacity = '1'; box.style.transition = 'opacity 0.5s';
+  // Render deviation table
+  const tbody = document.getElementById('m3-dev-table');
+  tbody.innerHTML = DATA.map((d, i) => {
+    const dx = d.x - xBar, dy = d.y - yBar;
+    return `<tr>
+      <td>${i+1}</td>
+      <td>${dx.toFixed(4)}</td>
+      <td>${dy.toFixed(4)}</td>
+      <td><input type="number" class="m3-dx2-inp" data-idx="${i}" step="0.001" placeholder="${(dx*dx).toFixed(4)}" oninput="m3CheckDevRow(${i})"></td>
+      <td><input type="number" class="m3-dy2-inp" data-idx="${i}" step="0.001" placeholder="${(dy*dy).toFixed(4)}" oninput="m3CheckDevRow(${i})"></td>
+      <td><input type="number" class="m3-dxdy-inp" data-idx="${i}" step="0.001" placeholder="${(dx*dy).toFixed(4)}" oninput="m3CheckDevRow(${i})"></td>
+    </tr>`;
+  }).join('');
+}
+
+function m3CheckDevRow(i) {
+  const dx2v = parseFloat(document.querySelectorAll('.m3-dx2-inp')[i].value);
+  const dy2v = parseFloat(document.querySelectorAll('.m3-dy2-inp')[i].value);
+  const dxdyv = parseFloat(document.querySelectorAll('.m3-dxdy-inp')[i].value);
+  const dx = DATA[i].x - xBar, dy = DATA[i].y - yBar;
+  const tol = 0.05;
+  [[dx2v, dx*dx, '.m3-dx2-inp'], [dy2v, dy*dy, '.m3-dy2-inp'], [dxdyv, dx*dy, '.m3-dxdy-inp']].forEach(([v, ans, sel]) => {
+    const inp = document.querySelectorAll(sel)[i];
+    if (!isNaN(v)) {
+      inp.classList.toggle('correct', Math.abs(v-ans) < tol);
+      inp.classList.toggle('wrong', Math.abs(v-ans) >= tol);
+    }
+  });
+  m3CheckDevSums();
+}
+
+function m3CheckDevSums() {
+  const sx2  = parseFloat(document.getElementById('m3-sum-dx2').value);
+  const sy2  = parseFloat(document.getElementById('m3-sum-dy2').value);
+  const sxy  = parseFloat(document.getElementById('m3-sum-dxdy').value);
+  const hint = document.getElementById('m3-dev-hint');
+  const tol = 0.5;
+  if (isNaN(sx2) && isNaN(sy2) && isNaN(sxy)) {
+    hint.className='check-hint info'; hint.textContent='합계를 입력하세요.'; return;
+  }
+  const allOk = Math.abs(sx2-sumDx2)<tol && Math.abs(sy2-sumDy2)<tol && Math.abs(sxy-sumDxDy)<tol;
+  const anyWrong = (!isNaN(sx2)&&Math.abs(sx2-sumDx2)>=tol) ||
+                   (!isNaN(sy2)&&Math.abs(sy2-sumDy2)>=tol) ||
+                   (!isNaN(sxy)&&Math.abs(sxy-sumDxDy)>=tol);
+  if (allOk) {
+    hint.className='check-hint ok';
+    hint.textContent=`✓ 정확합니다! Σ(x−x̄)²=${sumDx2.toFixed(4)}, Σ(y−ȳ)²=${sumDy2.toFixed(4)}, Σ(x−x̄)(y−ȳ)=${sumDxDy.toFixed(4)}`;
+    m3UnlockStep3();
+  } else if (anyWrong) {
+    hint.className='check-hint err'; hint.textContent='틀린 값이 있습니다.';
+  } else {
+    hint.className='check-hint info'; hint.textContent='계속 채워보세요...';
+  }
+}
+
+function m3RevealDevs() {
+  document.querySelectorAll('.m3-dx2-inp').forEach((inp,i) => {
+    const dx = DATA[i].x - xBar; inp.value=(dx*dx).toFixed(4); inp.classList.add('correct');
+  });
+  document.querySelectorAll('.m3-dy2-inp').forEach((inp,i) => {
+    const dy = DATA[i].y - yBar; inp.value=(dy*dy).toFixed(4); inp.classList.add('correct');
+  });
+  document.querySelectorAll('.m3-dxdy-inp').forEach((inp,i) => {
+    const dx=DATA[i].x-xBar, dy=DATA[i].y-yBar; inp.value=(dx*dy).toFixed(4); inp.classList.add('correct');
+  });
+  document.getElementById('m3-sum-dx2').value  = sumDx2.toFixed(4);
+  document.getElementById('m3-sum-dy2').value  = sumDy2.toFixed(4);
+  document.getElementById('m3-sum-dxdy').value = sumDxDy.toFixed(4);
+  m3CheckDevSums();
+}
+
+function m3ClearDevs() {
+  document.querySelectorAll('.m3-dx2-inp,.m3-dy2-inp,.m3-dxdy-inp').forEach(inp => {
+    inp.value=''; inp.classList.remove('correct','wrong');
+  });
+  ['m3-sum-dx2','m3-sum-dy2','m3-sum-dxdy'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('m3-dev-hint').className='check-hint info';
+  document.getElementById('m3-dev-hint').textContent='합계를 입력하세요.';
+}
+
+function m3UnlockStep3() {
+  if (m3Step3Unlocked) return;
+  m3Step3Unlocked = true;
+  const box = document.getElementById('m3-step3-box');
+  box.style.opacity='1'; box.style.transition='opacity 0.5s';
+  document.getElementById('m3-sigma-display').innerHTML =
+    `σ<sub>x</sub> = √(Σ(x−x̄)²/n) = √(${sumDx2.toFixed(4)}/${n}) = <span class="eq-result">${sigmaX.toFixed(6)}</span>\n` +
+    `σ<sub>y</sub> = √(Σ(y−ȳ)²/n) = √(${sumDy2.toFixed(4)}/${n}) = <span class="eq-result">${sigmaY.toFixed(6)}</span>\n\n` +
+    `r<sub>xy</sub> = Σ(x−x̄)(y−ȳ) / (n·σ<sub>x</sub>·σ<sub>y</sub>)\n` +
+    `     = ${sumDxDy.toFixed(4)} / (${n} × ${sigmaX.toFixed(4)} × ${sigmaY.toFixed(4)})\n` +
+    `     = ${sumDxDy.toFixed(4)} / ${(n*sigmaX*sigmaY).toFixed(4)}\n` +
+    `     = <span class="eq-result">${rxy.toFixed(6)}</span>`;
+  m3UnlockStep4();
+}
+
+function m3UnlockStep4() {
+  if (m3Step4Unlocked) return;
+  m3Step4Unlocked = true;
+  const box = document.getElementById('m3-step4-box');
+  box.style.opacity='1'; box.style.transition='opacity 0.5s';
+  document.getElementById('m3-pq-formula').innerHTML =
+    `p = r<sub>xy</sub> · σ<sub>y</sub> / σ<sub>x</sub>\n` +
+    `  = ${rxy.toFixed(6)} × ${sigmaY.toFixed(6)} / ${sigmaX.toFixed(6)}\n\n` +
+    `q = ȳ − p · x̄\n` +
+    `  = ${yBar.toFixed(6)} − p × ${xBar.toFixed(6)}`;
+}
+
+function m3CheckPQ() {
+  const pv = parseFloat(document.getElementById('m3-input-p').value);
+  const qv = parseFloat(document.getElementById('m3-input-q').value);
+  const hint = document.getElementById('m3-pq-hint');
+  if (isNaN(pv)||isNaN(qv)) { hint.className='check-hint info'; hint.textContent='p와 q를 입력하세요.'; return; }
+  const pOk = Math.abs(pv-p3Ans)<0.01, qOk = Math.abs(qv-q3Ans)<0.5;
+  if (pOk && qOk) {
+    hint.className='check-hint ok';
+    hint.textContent=`✓ 정확합니다! p = ${p3Ans.toFixed(4)}, q = ${q3Ans.toFixed(4)}`;
+    m3ShowResult();
+  } else {
+    hint.className='check-hint err';
+    hint.textContent=`아직 맞지 않습니다.${!pOk?' p가 다릅니다.':''}${!qOk?' q가 다릅니다.':''}`;
+  }
+}
+
+function m3RevealPQ() {
+  document.getElementById('m3-input-p').value = p3Ans.toFixed(4);
+  document.getElementById('m3-input-q').value = q3Ans.toFixed(4);
+  m3CheckPQ();
+}
+
+let m3Chart = null;
+function m3ShowResult() {
+  const box = document.getElementById('m3-result');
+  box.style.display='block';
+  document.getElementById('m3-result-vals').textContent =
+    `p = ${p3Ans.toFixed(4)},  q = ${q3Ans.toFixed(4)}`;
+  document.getElementById('m3-result-line').textContent =
+    `회귀직선: y = ${p3Ans.toFixed(4)}x + (${q3Ans.toFixed(4)})`;
+
+  if (m3Chart) { m3Chart.destroy(); m3Chart=null; }
+  const xMin = Math.min(...DATA.map(d=>d.x))-5;
+  const xMax = Math.max(...DATA.map(d=>d.x))+5;
+  const line = (p, q) => [{x:xMin, y:p*xMin+q}, {x:xMax, y:p*xMax+q}];
+
+  const datasets = [
+    // 데이터 산점도
+    { type:'scatter', label:'데이터', data:DATA.map(d=>({x:d.x,y:d.y})),
+      backgroundColor:'rgba(255,255,255,0.85)', pointRadius:7, order:4 },
+    // ① 정규방정식 — 굵은 실선 파란색
+    { type:'line', label:'① 정규방정식 (해석해)',
+      data: line(pAns, qAns),
+      borderColor:'#63b3ed', borderWidth:4,
+      pointRadius:0, fill:false, borderDash:[], order:3 },
+    // ③ 상관계수법 — 점선 노란색 (약간 굵게)
+    { type:'line', label:'③ 상관계수법',
+      data: line(p3Ans, q3Ans),
+      borderColor:'#f6e05e', borderWidth:2.5,
+      pointRadius:0, fill:false, borderDash:[8,4], order:2 },
+    // (x̄, ȳ) 평균점
+    { type:'scatter', label:'(x̄, ȳ) 평균점', data:[{x:xBar,y:yBar}],
+      backgroundColor:'#fc8181', pointRadius:11, pointStyle:'crossRot', order:1 },
+  ];
+
+  // ② 경사하강법 — 대시 선 오렌지 (실행된 경우만 추가)
+  if (gdState && gdState.history.length > 1) {
+    const gdP = gdState.p, gdQ = gdState.q;
+    datasets.splice(3, 0, {
+      type:'line', label:`② 경사하강법 (iter ${gdState.iter})`,
+      data: line(gdP, gdQ),
+      borderColor:'#f6ad55', borderWidth:2.5,
+      pointRadius:0, fill:false, borderDash:[4,3], order:2
+    });
+    document.getElementById('cmp-m2-p').textContent = gdP.toFixed(6);
+    document.getElementById('cmp-m2-q').textContent = gdQ.toFixed(6);
+  } else {
+    document.getElementById('cmp-m2-p').textContent = '(미실행)';
+    document.getElementById('cmp-m2-q').textContent = '(미실행)';
+  }
+
+  const ctx = document.getElementById('m3-result-chart').getContext('2d');
+  m3Chart = new Chart(ctx, {
+    data: { datasets },
+    options: {
+      responsive:true, animation:false,
+      plugins:{
+        legend:{
+          labels:{ color:'white', font:{size:11}, padding:12 }
+        },
+        tooltip:{ callbacks:{
+          label: item => `${item.dataset.label}: (${item.parsed.x?.toFixed(1)??''}, ${item.parsed.y?.toFixed(3)??''})`
+        }}
+      },
+      scales:{
+        x:{ title:{display:true,text:'x (키)',color:'rgba(255,255,255,0.7)'},
+            ticks:{color:'rgba(255,255,255,0.7)'}, grid:{color:'rgba(255,255,255,0.1)'} },
+        y:{ title:{display:true,text:'y (몸무게)',color:'rgba(255,255,255,0.7)'},
+            ticks:{color:'rgba(255,255,255,0.7)'}, grid:{color:'rgba(255,255,255,0.1)'} }
+      }
+    }
+  });
+
+  // 세 방법 수치 비교 표
+  document.getElementById('cmp-m1-p').textContent = pAns.toFixed(6);
+  document.getElementById('cmp-m1-q').textContent = qAns.toFixed(6);
+  document.getElementById('cmp-m3-p').textContent = p3Ans.toFixed(6);
+  document.getElementById('cmp-m3-q').textContent = q3Ans.toFixed(6);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+renderDataTable();
+renderSumTable();
+renderDataScatter();
+initGDCharts();
+document.getElementById('cmp-analytic').innerHTML =
+  `p = ${pAns.toFixed(4)}<br>q = ${qAns.toFixed(4)}`;
+</script>
+</body>
+</html>
